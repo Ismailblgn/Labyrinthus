@@ -1,1 +1,1 @@
-# The-Curse-of-the-Labyrinth
+Labyrinthus
