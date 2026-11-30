@@ -83,7 +83,8 @@ namespace Labyrinthus.Core
         /// <summary>Harita duvarı, harita dışı ya da büyücünün duvarı ise true.</summary>
         public bool IsBlocked(Int2 p) => Map.IsWall(p) || IsWizardWall(p);
 
-        void EndRound(Outcome outcome, int exitIndex = -1)
+        /// <summary>Turu bitirir. Testler de kullanabilsin diye internal.</summary>
+        internal void EndRound(Outcome outcome, int exitIndex = -1)
         {
             if (IsOver) return;
             Outcome = outcome;
