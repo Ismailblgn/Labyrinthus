@@ -1,0 +1,85 @@
+namespace Labyrinthus.Core
+{
+    // Sahibi: İsmail (feature/maze-core, feature/input-effects).
+    // Hareket, can, dokunulmazlık, kılıç, süre ve girdi katmanı burada.
+    // Şimdilik iskelet: oyuncu hareket etmiyor, hasar almıyor, süre akmıyor.
+    public sealed partial class Sim
+    {
+        /// <summary>Oyuncunun durduğu ya da hareketin başladığı kare.</summary>
+        public Int2 PlayerTile { get; private set; }
+        public Int2 MoveFrom { get; private set; }
+        public Int2 MoveTo { get; private set; }
+        /// <summary>0–1 arası, MoveFrom'dan MoveTo'ya ilerleme.</summary>
+        public float MoveProgress { get; private set; }
+        public bool IsMoving { get; private set; }
+
+        /// <summary>Hareket sırasında yolun yarısı geçilince hedef kare. Diken, buz, küre ve model buna bakar.</summary>
+        public Int2 PlayerCurrentTile => IsMoving && MoveProgress >= 0.5f ? MoveTo : MoveFrom;
+
+        /// <summary>Çizim için kare cinsinden kesirli konum.</summary>
+        public float PlayerX => MoveFrom.X + (MoveTo.X - MoveFrom.X) * MoveProgress;
+        public float PlayerY => MoveFrom.Y + (MoveTo.Y - MoveFrom.Y) * MoveProgress;
+
+        public Direction LastMoveDirection { get; private set; } = Direction.None;
+
+        public int Lives { get; private set; }
+        public bool IsInvulnerable => invulnerableLeft > 0f;
+        public bool SwordReady => swordCooldownLeft <= 0f;
+
+        /// <summary>Oyuncunun hız çarpanı: buzdaysa Config.IceSpeedMultiplier, değilse 1.</summary>
+        public float SpeedMultiplier => IsOnIce ? Config.IceSpeedMultiplier : 1f;
+
+        public float TimeLeft { get; private set; }
+        public float ElapsedTime { get; private set; }
+
+        float invulnerableLeft;
+        float swordCooldownLeft;
+
+        void InitPlayer(Int2 spawn)
+        {
+            PlayerTile = spawn;
+            MoveFrom = spawn;
+            MoveTo = spawn;
+            MoveProgress = 0f;
+            IsMoving = false;
+            Lives = Config.MaxLives;
+            TimeLeft = Config.RoundTime;
+            ElapsedTime = 0f;
+            invulnerableLeft = 0f;
+            swordCooldownLeft = 0f;
+        }
+
+        /// <summary>Oyuncuya 1 hasar. Dokunulmazsa ya da tur bittiyse false.</summary>
+        public bool TryDamage()
+        {
+            // TODO(İsmail): can, dokunulmazlık, RaiseDamaged, PlayerDamaged olayı, 0 canda EndRound(Outcome.Died).
+            return false;
+        }
+
+        void TickPlayerTimers(float dt)
+        {
+            // TODO(İsmail): invulnerableLeft ve swordCooldownLeft için CountDown.
+        }
+
+        Direction ApplyInputEffects(Direction input)
+        {
+            // TODO(İsmail): IsReversed ise input.Opposite().
+            return input;
+        }
+
+        void StepMovement(float dt, Direction input)
+        {
+            // TODO(İsmail): kare tabanlı hareket, artan sürenin aktarılması, çıkışa ulaşınca EndRound(Outcome.Escaped, i).
+        }
+
+        void StepSword(bool swordPressed)
+        {
+            // TODO(İsmail): kılıç cooldown'u, SwordSwing olayı; küreyi kesme kısmı TryCutOrb() ile (Sim.Wizard.cs).
+        }
+
+        void StepRoundTimer(float dt)
+        {
+            // TODO(İsmail): ElapsedTime, TimeLeft, 0'da EndRound(Outcome.TimeUp).
+        }
+    }
+}
