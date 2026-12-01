@@ -149,6 +149,7 @@ namespace Labyrinthus.Tests
             Assert.That(events, Is.EqualTo(new[]
             {
                 new SimEvent(SimEventType.SpikeWarning, new Int2(4, 4)),
+                new SimEvent(SimEventType.SpikeRetracted, new Int2(4, 4)),
                 new SimEvent(SimEventType.SpikeWarning, new Int2(4, 4)),
             }));
         }

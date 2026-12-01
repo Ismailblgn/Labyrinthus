@@ -374,7 +374,7 @@ namespace Labyrinthus.Core
         {
             var tile = PlayerCurrentTile;
             int old = SpikeIndexAt(tile);
-            if (old >= 0) spikes.RemoveAt(old); // Yerini alan diken için "çekildi" olayı yok, yeni uyarı geliyor.
+            if (old >= 0) RetractSpike(old); // Her SpikeWarning'in bir SpikeRetracted'ı olsun diye.
 
             spikes.Add(new Spike(tile, Config.SpikeWarningTime));
             Emit(SimEventType.SpikeWarning, tile);
