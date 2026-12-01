@@ -48,16 +48,26 @@ namespace Labyrinthus.Core
             swordCooldownLeft = 0f;
         }
 
+        // ---------------------------------------------------------------- Can
+
         /// <summary>Oyuncuya 1 hasar. Dokunulmazsa ya da tur bittiyse false.</summary>
         public bool TryDamage()
         {
-            // TODO(İsmail): can, dokunulmazlık, RaiseDamaged, PlayerDamaged olayı, 0 canda EndRound(Outcome.Died).
-            return false;
+            if (IsOver || IsInvulnerable) return false;
+
+            Lives--;
+            invulnerableLeft = Config.InvulnerabilityTime;
+            RaiseDamaged(Lives);
+            Emit(SimEventType.PlayerDamaged, PlayerCurrentTile, Lives);
+
+            if (Lives <= 0) EndRound(Outcome.Died);
+            return true;
         }
 
         void TickPlayerTimers(float dt)
         {
-            // TODO(İsmail): invulnerableLeft ve swordCooldownLeft için CountDown.
+            invulnerableLeft = CountDown(invulnerableLeft, dt);
+            // TODO(İsmail): swordCooldownLeft için CountDown (kılıç).
         }
 
         Direction ApplyInputEffects(Direction input)
