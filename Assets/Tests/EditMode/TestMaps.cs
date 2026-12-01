@@ -27,5 +27,13 @@ namespace Labyrinthus.Tests
         public static MapData FourExits() => MapData.Parse(0, "test-4-exits", FourExitsRows);
 
         public static readonly Int2 FourExitsSpawn = new Int2(4, 4);
+
+        /// <summary>Duvarsız, çıkışsız, başlangıç noktasız açık alan.</summary>
+        public static MapData Open(int width, int height)
+        {
+            var rows = new string[height];
+            for (int i = 0; i < height; i++) rows[i] = new string('.', width);
+            return MapData.Parse(0, "test-open", rows);
+        }
     }
 }
