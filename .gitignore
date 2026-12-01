@@ -136,3 +136,9 @@ crashlytics-build.properties
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# Unity'siz test projesi (DotnetTests): .csproj repoda kalsın, derleme çıktıları kalmasın
+!/DotnetTests/*.csproj
+/DotnetTests/bin/
+/DotnetTests/obj/
+/DotnetTests/TestResults/
