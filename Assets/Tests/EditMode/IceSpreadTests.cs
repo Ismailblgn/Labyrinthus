@@ -91,9 +91,9 @@ namespace Labyrinthus.Tests
             var tiles = IceSpread.GetIceTiles(center, 3, TestMaps.Open(11, 11).IsWall).Select(t => t.tile).ToList();
             Assert.That(tiles.Count, Is.EqualTo(25));
             foreach (var t in tiles) Assert.That(Int2.Manhattan(t, center), Is.LessThanOrEqualTo(3));
-            Assert.That(tiles, Does.Contain(center + new Int2(3, 0)));
-            Assert.That(tiles, Does.Contain(center + new Int2(2, 1)));
-            Assert.That(tiles, Does.Not.Contain(center + new Int2(2, 2)));
+            Assert.That(tiles, Has.Member(center + new Int2(3, 0)));
+            Assert.That(tiles, Has.Member(center + new Int2(2, 1)));
+            Assert.That(tiles, Has.No.Member(center + new Int2(2, 2)));
         }
     }
 }
