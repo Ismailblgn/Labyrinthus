@@ -2,7 +2,8 @@
     "name": "Labyrinthus.Game",
     "rootNamespace": "Labyrinthus.Game",
     "references": [
-        "Labyrinthus.Core"
+        "Labyrinthus.Core",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
