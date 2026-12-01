@@ -10,6 +10,9 @@ namespace Labyrinthus.Game
         const int SortingOrder = 20;
         const float Size = 0.7f;
 
+        // Hasardan sonraki dokunulmazlıkta saniyede kaç kez yanıp söneceği.
+        const float BlinkPerSecond = 8f;
+
         readonly SpriteRenderer renderer;
 
         public PlayerView(Transform parent)
@@ -20,6 +23,12 @@ namespace Labyrinthus.Game
         public void SetPosition(Vector2 tilePosition)
         {
             renderer.transform.localPosition = new Vector3(tilePosition.x, tilePosition.y, 0f);
+        }
+
+        /// <summary>Dokunulmazken yanıp söner, değilse hep görünür.</summary>
+        public void SetBlinking(bool blinking, float time)
+        {
+            renderer.enabled = !blinking || Mathf.Repeat(time * BlinkPerSecond, 1f) < 0.5f;
         }
     }
 }

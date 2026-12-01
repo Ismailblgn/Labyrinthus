@@ -1,5 +1,6 @@
 using Labyrinthus.Core;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace Labyrinthus.Game
 {
@@ -35,6 +36,7 @@ namespace Labyrinthus.Game
             maze = new MazeRenderer(transform);
             player = new PlayerView(transform);
             if (GetComponent<HudView>() == null) gameObject.AddComponent<HudView>();
+            if (GetComponent<RoundEndView>() == null) gameObject.AddComponent<RoundEndView>();
             StartRound();
         }
 
@@ -43,7 +45,6 @@ namespace Labyrinthus.Game
             var maps = Maps.All();
             var map = maps[rng.Next(maps.Count)];
             Sim = new Sim(map, new SimConfig(), rng);
-            Sim.RoundEnded += outcome => Debug.Log("Tur bitti: " + outcome);
 
             maze.Build(map);
             FitCamera(map);
@@ -59,6 +60,15 @@ namespace Labyrinthus.Game
             input.Poll();
             if (Sim == null) return;
 
+            // Tur bitince R ile yeni tur (harita ve başlangıç noktası yeniden seçilir).
+            if (Sim.IsOver)
+            {
+                var keyboard = Keyboard.current;
+                if (keyboard != null && keyboard.rKey.wasPressedThisFrame) StartRound();
+                player.SetBlinking(false, Time.time);
+                return;
+            }
+
             float dt = Sim.Config.StepDt;
             accumulator = Mathf.Min(accumulator + Time.deltaTime, MaxAccumulator);
             while (accumulator >= dt)
@@ -70,6 +80,7 @@ namespace Labyrinthus.Game
             }
 
             player.SetPosition(Vector2.Lerp(previousPosition, currentPosition, accumulator / dt));
+            player.SetBlinking(Sim.IsInvulnerable, Time.time);
         }
 
         Vector2 PlayerPosition() => new Vector2(Sim.PlayerX, Sim.PlayerY);
