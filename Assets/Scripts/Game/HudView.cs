@@ -58,7 +58,8 @@ namespace Labyrinthus.Game
             if (timeStyle == null)
                 timeStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperCenter, fontStyle = FontStyle.Bold };
             timeStyle.fontSize = Mathf.RoundToInt(26f * scale);
-            timeStyle.normal.textColor = sim.TimeLeft <= LowTimeThreshold ? TimeLow : TimeNormal;
+            // hover da aynı renk: yoksa fare yazının üstüne gelince renk değişiyor.
+            timeStyle.normal.textColor = timeStyle.hover.textColor = sim.TimeLeft <= LowTimeThreshold ? TimeLow : TimeNormal;
 
             GUI.Label(new Rect(0f, margin * 0.5f, Screen.width, 40f * scale), FormatTime(sim.TimeLeft), timeStyle);
         }
