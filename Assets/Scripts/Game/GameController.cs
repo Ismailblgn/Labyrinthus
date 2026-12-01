@@ -34,6 +34,7 @@ namespace Labyrinthus.Game
             rng = seed == 0 ? new System.Random() : new System.Random(seed);
             maze = new MazeRenderer(transform);
             player = new PlayerView(transform);
+            if (GetComponent<HudView>() == null) gameObject.AddComponent<HudView>();
             StartRound();
         }
 
@@ -73,18 +74,19 @@ namespace Labyrinthus.Game
 
         Vector2 PlayerPosition() => new Vector2(Sim.PlayerX, Sim.PlayerY);
 
-        /// <summary>Kamerayı haritanın ortasına alır ve haritanın tamamı ekrana sığacak şekilde büyütür.</summary>
+        /// <summary>Kamerayı haritanın ortasına alır, haritanın tamamı ekrana sığacak şekilde büyütür ve üstte gösterge için boşluk bırakır.</summary>
         void FitCamera(MapData map)
         {
             var cam = Camera.main;
             if (cam == null) return;
 
             const float margin = 1f;
+            const float hudSpace = 1.5f; // üstte can ve süre göstergesi için boşluk (kare cinsinden)
             cam.orthographic = true;
             cam.backgroundColor = BackgroundColor;
-            cam.transform.position = new Vector3((map.Width - 1) / 2f, (map.Height - 1) / 2f, -10f);
+            cam.transform.position = new Vector3((map.Width - 1) / 2f, (map.Height - 1) / 2f + hudSpace / 2f, -10f);
 
-            float halfHeight = map.Height / 2f + margin;
+            float halfHeight = map.Height / 2f + margin + hudSpace / 2f;
             float halfWidth = map.Width / 2f + margin;
             cam.orthographicSize = Mathf.Max(halfHeight, halfWidth / cam.aspect);
         }
