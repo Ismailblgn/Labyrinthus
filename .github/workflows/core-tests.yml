@@ -1,0 +1,44 @@
+# Core testleri: Unity olmadan, .NET ile.
+# Assets/Scripts/Core ve Assets/Tests/EditMode altındaki dosyalar DotnetTests projesine link'leniyor.
+# Unity lisansı gerekmiyor (GameCI yerine B planı, bkz. Prototipten Öğrenilenler bölüm 14).
+name: Core testleri
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: core-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: dotnet test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      # Unity'nin NUnit'i 3.5: bu sürümde olmayan bir API kullanan test Unity'de derlenmez.
+      - name: Unity uyumluluğu (NUnit 3.5 ile derleme)
+        run: dotnet build DotnetTests -p:NUnitVersion=3.5.0
+
+      - name: Testleri çalıştır
+        run: dotnet test DotnetTests --logger "trx;LogFileName=core-tests.trx" --logger "console;verbosity=normal"
+
+      - name: Test sonuçlarını sakla
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: core-test-results
+          path: DotnetTests/TestResults/*.trx
+          if-no-files-found: ignore

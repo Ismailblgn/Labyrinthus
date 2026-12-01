@@ -3,8 +3,15 @@
     Core'un testlerini Unity açmadan çalıştırır:  dotnet test DotnetTests
     Unity bu klasörü görmez (Assets dışında). Kaynak dosyalar Assets'ten link'leniyor, kopyalanmıyor.
     LangVersion 9.0: Unity'nin desteklemediği bir C# özelliği kullanılırsa burada derleme hatası verir.
+
+    Unity'nin NUnit'i 3.5; bazı kısıtlar (ör. Does.Not.Contain listelerle) orada yok.
+    Unity uyumluluğu için sadece derleme:  dotnet build DotnetTests -p:NUnitVersion=3.5.0
+    (NUnit 3.5 ile testler bu projede çalıştırılamıyor, sadece derleniyor. CI ikisini de yapıyor.)
   -->
   <PropertyGroup>
+    <NUnitVersion Condition="'$(NUnitVersion)' == ''">3.14.0</NUnitVersion>
+    <!-- NUnit 3.5 sadece .NET Framework için yayınlanmış; uyumluluk derlemesinde bu uyarı beklenen bir durum. -->
+    <NoWarn>$(NoWarn);NU1701</NoWarn>
     <TargetFramework>net10.0</TargetFramework>
     <LangVersion>9.0</LangVersion>
     <Nullable>disable</Nullable>
@@ -21,7 +28,7 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
-    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit" Version="$(NUnitVersion)" />
     <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
   </ItemGroup>
 </Project>
