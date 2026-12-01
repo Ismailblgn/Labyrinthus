@@ -149,5 +149,41 @@ namespace Labyrinthus.Tests
             Assert.That(sim.TimeLeft, Is.EqualTo(0f));
             Assert.That(sim.ElapsedTime, Is.EqualTo(1f).Within(1e-3f));
         }
+
+        [Test]
+        public void NothingChangesAfterRoundEnds()
+        {
+            var sim = NewSim(new SimConfig { RoundTime = 0.1f });
+            Hold(sim, Direction.None, 2);
+            Assert.That(sim.IsOver, Is.True);
+
+            Hold(sim, Direction.Right, 10);
+            Assert.That(sim.PlayerTile, Is.EqualTo(TestMaps.FourExitsSpawn));
+            Assert.That(sim.IsMoving, Is.False);
+            Assert.That(sim.TryDamage(), Is.False);
+            Assert.That(sim.Lives, Is.EqualTo(sim.Config.MaxLives));
+        }
+
+        // ---------------------------------------------------------------- Kılıç
+
+        [Test]
+        public void SwordHasCooldown()
+        {
+            var sim = NewSim();
+            var swings = new List<SimEvent>();
+            sim.Events += e => { if (e.Type == SimEventType.SwordSwing) swings.Add(e); };
+
+            Hold(sim, Direction.None, 1, sword: true);
+            Assert.That(sim.SwordReady, Is.False);
+            Assert.That(swings, Is.EqualTo(new[] { new SimEvent(SimEventType.SwordSwing, new Int2(4, 4)) }));
+
+            Hold(sim, Direction.None, 5, sword: true); // cooldown sürüyor
+            Assert.That(swings.Count, Is.EqualTo(1));
+
+            Hold(sim, Direction.None, 16); // toplam 0,8 sn+
+            Assert.That(sim.SwordReady, Is.True);
+            Hold(sim, Direction.None, 1, sword: true);
+            Assert.That(swings.Count, Is.EqualTo(2));
+        }
     }
 }

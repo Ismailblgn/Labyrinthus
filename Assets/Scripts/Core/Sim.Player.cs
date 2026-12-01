@@ -67,13 +67,15 @@ namespace Labyrinthus.Core
         void TickPlayerTimers(float dt)
         {
             invulnerableLeft = CountDown(invulnerableLeft, dt);
-            // TODO(İsmail): swordCooldownLeft için CountDown (kılıç).
+            swordCooldownLeft = CountDown(swordCooldownLeft, dt);
         }
 
+        // ---------------------------------------------------------------- Girdi katmanı
+
+        /// <summary>Ters tuş aktifse yönü çevirir. Bot da insan da buradan geçer.</summary>
         Direction ApplyInputEffects(Direction input)
         {
-            // TODO(İsmail): IsReversed ise input.Opposite().
-            return input;
+            return IsReversed ? input.Opposite() : input;
         }
 
         // ---------------------------------------------------------------- Hareket
@@ -132,9 +134,15 @@ namespace Labyrinthus.Core
             if (exitIndex >= 0) EndRound(Outcome.Escaped, exitIndex);
         }
 
+        // ---------------------------------------------------------------- Kılıç
+
         void StepSword(bool swordPressed)
         {
-            // TODO(İsmail): kılıç cooldown'u, SwordSwing olayı; küreyi kesme kısmı TryCutOrb() ile (Sim.Wizard.cs).
+            if (!swordPressed || !SwordReady) return;
+
+            swordCooldownLeft = Config.SwordCooldown;
+            Emit(SimEventType.SwordSwing, PlayerCurrentTile);
+            TryCutOrb();
         }
 
         // ---------------------------------------------------------------- Süre
