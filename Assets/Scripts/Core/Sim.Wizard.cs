@@ -1,12 +1,20 @@
 using System;
+using System.Collections.Generic;
 
 namespace Labyrinthus.Core
 {
     // Sahibi: Yasir (feature/wizard-walls, feature/wizard-spike, feature/ice-orb, feature/reverse-controls).
     // Büyücünün aksiyonları, cooldown'lar, duvar, diken, küre, buz ve ters tuş burada.
-    // Şimdilik iskelet: bütün aksiyonlar Invalid, sadece Wait Ok.
     public sealed partial class Sim
     {
+        // Cooldown grupları. Bütün duvarlar tek bir cooldown'u paylaşıyor.
+        const int CdWall = 0, CdSpike = 1, CdOrb = 2, CdReverse = 3, CdCount = 4;
+        readonly float[] cooldownLeft = new float[CdCount];
+
+        // Büyücünün duvarları: en eskisi başta (FIFO).
+        readonly List<int> wallExits = new List<int>();
+        bool[] exitClosed;
+
         public bool IsReversed { get; private set; }
 
         /// <summary>Oyuncunun karesi (PlayerCurrentTile) buzlu mu.</summary>
@@ -15,26 +23,42 @@ namespace Labyrinthus.Core
         /// <summary>Kılıçla kesilen küre sayısı (ödül için).</summary>
         public int OrbsCut { get; private set; }
 
-        public int WallCount => 0;          // TODO(Yasir): feature/wizard-walls
-        /// <summary>En eski büyücü duvarının çıkış sırası, duvar yoksa -1.</summary>
-        public int OldestWallExit => -1;    // TODO(Yasir): feature/wizard-walls
+        /// <summary>Büyücünün duvar sayısı (en fazla Config.MaxWalls).</summary>
+        public int WallCount => wallExits.Count;
+
+        /// <summary>En eski büyücü duvarının çıkış sırası, duvar yoksa -1. Bir sonraki duvar bunu yıkacak.</summary>
+        public int OldestWallExit => wallExits.Count > 0 ? wallExits[0] : -1;
+
+        /// <summary>Duvarlar her değiştiğinde artar. Çıkış mesafelerini önbellekleyen kod bunu izleyebilir.</summary>
+        public int WallsVersion { get; private set; }
 
         void InitWizard()
         {
+            exitClosed = new bool[Map.Exits.Count];
         }
 
-        /// <summary>Büyücünün aksiyonu. DQN de test tuşları da buradan geçer.</summary>
+        /// <summary>
+        /// Büyücünün aksiyonu. DQN de test tuşları da buradan geçer.
+        /// Cooldown'daysa OnCooldown; kurallara uymuyorsa Invalid (ikisinde de cooldown harcanmaz).
+        /// </summary>
         public ActionResult Execute(WizardAction action)
         {
+            if (IsOver) return ActionResult.Invalid;
             if (action == WizardAction.Wait) return ActionResult.Ok;
-            // TODO(Yasir): duvar, diken, küre, ters tuş.
+            if (cooldownLeft[CooldownGroup(action)] > 0f) return ActionResult.OnCooldown;
+
+            if (action.IsWall()) return PlaceWall(action.WallExitIndex());
+
+            // TODO(Yasir): diken (feature/wizard-spike), küre (feature/ice-orb), ters tuş (feature/reverse-controls).
             return ActionResult.Invalid;
         }
 
-        public bool IsExitClosed(int exitIndex) => false; // TODO(Yasir): feature/wizard-walls
+        public bool IsExitClosed(int exitIndex) =>
+            exitIndex >= 0 && exitIndex < exitClosed.Length && exitClosed[exitIndex];
 
-        /// <summary>Aksiyonun kalan cooldown'u (sn). Bütün duvarlar tek bir cooldown'u paylaşır.</summary>
-        public float CooldownLeft(WizardAction action) => 0f; // TODO(Yasir)
+        /// <summary>Aksiyonun kalan cooldown'u (sn). Bütün duvarlar tek bir cooldown'u paylaşır. Wait için 0.</summary>
+        public float CooldownLeft(WizardAction action) =>
+            action == WizardAction.Wait ? 0f : cooldownLeft[CooldownGroup(action)];
 
         /// <summary>Aksiyonun bu zorluktaki cooldown süresi (sn): temel süre × CooldownMultiplier. Wait için 0.</summary>
         public float CooldownDuration(WizardAction action)
@@ -55,14 +79,78 @@ namespace Labyrinthus.Core
             return baseCooldown * Config.CooldownMultiplier;
         }
 
-        bool IsWizardWall(Int2 p) => false; // TODO(Yasir): feature/wizard-walls
+        static int CooldownGroup(WizardAction action)
+        {
+            switch (action)
+            {
+                case WizardAction.WallExit0:
+                case WizardAction.WallExit1:
+                case WizardAction.WallExit2:
+                case WizardAction.WallExit3: return CdWall;
+                case WizardAction.Spike: return CdSpike;
+                case WizardAction.IceOrb: return CdOrb;
+                case WizardAction.ReverseControls: return CdReverse;
+                default: throw new ArgumentOutOfRangeException(nameof(action), action, null);
+            }
+        }
+
+        void StartCooldown(WizardAction action) =>
+            cooldownLeft[CooldownGroup(action)] = CooldownDuration(action);
+
+        // ---------------------------------------------------------------- Duvar
+
+        ActionResult PlaceWall(int exitIndex)
+        {
+            if (exitIndex < 0 || exitIndex >= Map.Exits.Count) return ActionResult.Invalid;
+            if (exitClosed[exitIndex]) return ActionResult.Invalid;
+
+            // Oyuncunun durduğu ya da girmekte olduğu kareye duvar konmuyor.
+            var front = Map.ExitFronts[exitIndex];
+            if (front == MoveFrom || front == MoveTo) return ActionResult.Invalid;
+
+            // FIFO: sınır doluysa en eski duvar yıkılıyor. 4 çıkış ve en fazla 3 duvar → en az 1 çıkış hep açık.
+            if (wallExits.Count >= Config.MaxWalls) RemoveOldestWall();
+
+            wallExits.Add(exitIndex);
+            exitClosed[exitIndex] = true;
+            WallsVersion++;
+            OnWallPlaced(front);
+            Emit(SimEventType.WallPlaced, front, exitIndex);
+            StartCooldown((WizardAction)exitIndex);
+            return ActionResult.Ok;
+        }
+
+        void RemoveOldestWall()
+        {
+            int exitIndex = wallExits[0];
+            wallExits.RemoveAt(0);
+            exitClosed[exitIndex] = false;
+            WallsVersion++;
+            Emit(SimEventType.WallRemoved, Map.ExitFronts[exitIndex], exitIndex);
+        }
+
+        /// <summary>Duvarın konduğu karedeki şeyler: küre orada patlar (Crushed), diken iptal olur, buz silinir.</summary>
+        void OnWallPlaced(Int2 tile)
+        {
+            // TODO(Yasir): küre (feature/ice-orb), diken (feature/wizard-spike), buz (feature/ice-orb).
+        }
+
+        bool IsWizardWall(Int2 p)
+        {
+            for (int i = 0; i < wallExits.Count; i++)
+                if (Map.ExitFronts[wallExits[i]] == p) return true;
+            return false;
+        }
+
+        // ---------------------------------------------------------------- Diğerleri
 
         /// <summary>Kılıç küreye yetişiyorsa küreyi keser. İsmail'in StepSword'u çağırır.</summary>
         bool TryCutOrb() => false; // TODO(Yasir): feature/ice-orb
 
         void TickWizardTimers(float dt)
         {
-            // TODO(Yasir): aksiyon cooldown'ları, ters tuş süresi.
+            for (int i = 0; i < CdCount; i++) cooldownLeft[i] = CountDown(cooldownLeft[i], dt);
+            // TODO(Yasir): ters tuş süresi (feature/reverse-controls).
         }
 
         void StepOrb(float dt)
