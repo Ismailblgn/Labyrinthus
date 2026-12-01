@@ -28,6 +28,10 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      # Unity'nin NUnit'i 3.5: bu sürümde olmayan bir API kullanan test Unity'de derlenmez.
+      - name: Unity uyumluluğu (NUnit 3.5 ile derleme)
+        run: dotnet build DotnetTests -p:NUnitVersion=3.5.0
+
       - name: Testleri çalıştır
         run: dotnet test DotnetTests --logger "trx;LogFileName=core-tests.trx" --logger "console;verbosity=normal"
 
