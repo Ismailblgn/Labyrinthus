@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Labyrinthus.Game
 {
     /// <summary>
-    /// Oyun sahnesinin ana bileşeni: bir tur (Sim) kurar ve haritayı çizer.
+    /// Oyun sahnesinin ana bileşeni: bir tur (Sim) kurar, klavyeyi okur, Sim'i sabit adımla ilerletir ve çizer.
     /// Sahnede "Game" adlı boş bir GameObject'e eklenir.
     /// </summary>
     public sealed class GameController : MonoBehaviour
@@ -14,8 +14,18 @@ namespace Labyrinthus.Game
 
         static readonly Color BackgroundColor = new Color32(0x14, 0x11, 0x18, 0xFF);
 
+        // Takılma (ör. pencere sürüklenirken) sonrası simülasyonun bir anda çok adım atmaması için üst sınır.
+        const float MaxAccumulator = 0.25f;
+
         System.Random rng;
         MazeRenderer maze;
+        PlayerView player;
+        readonly KeyboardInput input = new KeyboardInput();
+
+        // Sabit adım: Sim 20 Hz'de (0,05 sn) ilerliyor, ekran ise iki adım arasını yumuşatıyor (lerp).
+        float accumulator;
+        Vector2 previousPosition;
+        Vector2 currentPosition;
 
         public Sim Sim { get; private set; }
 
@@ -23,6 +33,7 @@ namespace Labyrinthus.Game
         {
             rng = seed == 0 ? new System.Random() : new System.Random(seed);
             maze = new MazeRenderer(transform);
+            player = new PlayerView(transform);
             StartRound();
         }
 
@@ -31,10 +42,36 @@ namespace Labyrinthus.Game
             var maps = Maps.All();
             var map = maps[rng.Next(maps.Count)];
             Sim = new Sim(map, new SimConfig(), rng);
+            Sim.RoundEnded += outcome => Debug.Log("Tur bitti: " + outcome);
 
             maze.Build(map);
             FitCamera(map);
+
+            input.Clear();
+            accumulator = 0f;
+            previousPosition = currentPosition = PlayerPosition();
+            player.SetPosition(currentPosition);
         }
+
+        void Update()
+        {
+            input.Poll();
+            if (Sim == null) return;
+
+            float dt = Sim.Config.StepDt;
+            accumulator = Mathf.Min(accumulator + Time.deltaTime, MaxAccumulator);
+            while (accumulator >= dt)
+            {
+                previousPosition = currentPosition;
+                Sim.Step(dt, input.Direction, input.ConsumeSword());
+                currentPosition = PlayerPosition();
+                accumulator -= dt;
+            }
+
+            player.SetPosition(Vector2.Lerp(previousPosition, currentPosition, accumulator / dt));
+        }
+
+        Vector2 PlayerPosition() => new Vector2(Sim.PlayerX, Sim.PlayerY);
 
         /// <summary>Kamerayı haritanın ortasına alır ve haritanın tamamı ekrana sığacak şekilde büyütür.</summary>
         void FitCamera(MapData map)
