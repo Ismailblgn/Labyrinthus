@@ -76,9 +76,60 @@ namespace Labyrinthus.Core
             return input;
         }
 
+        // ---------------------------------------------------------------- Hareket
+
+        // Bir Step'te en fazla kaç kare geçilebileceğinin güvenlik sınırı (sonsuz döngüye karşı).
+        const int MaxTilesPerStep = 8;
+
+        /// <summary>
+        /// Kare tabanlı hareket. Yön sadece kare merkezindeyken okunur; hareket başladıysa tuş bırakılsa da
+        /// kare tamamlanır. Bir karede artan süre bir sonraki kareye aktarılır, böylece kareler arasında takılma olmaz.
+        /// </summary>
         void StepMovement(float dt, Direction input)
         {
-            // TODO(İsmail): kare tabanlı hareket, artan sürenin aktarılması, çıkışa ulaşınca EndRound(Outcome.Escaped, i).
+            float remaining = dt;
+
+            for (int i = 0; i < MaxTilesPerStep && remaining > TimeEpsilon; i++)
+            {
+                if (!IsMoving)
+                {
+                    if (input == Direction.None) return;
+
+                    var target = PlayerTile + input.ToInt2();
+                    if (IsBlocked(target)) return;
+
+                    LastMoveDirection = input;
+                    MoveFrom = PlayerTile;
+                    MoveTo = target;
+                    MoveProgress = 0f;
+                    IsMoving = true;
+                }
+
+                // Hız her karede yeniden okunur: oyuncu buza girip çıkınca hemen etkilenir.
+                float speed = Config.PlayerSpeed * SpeedMultiplier;
+                float timeToArrive = (1f - MoveProgress) / speed;
+
+                if (remaining + TimeEpsilon < timeToArrive)
+                {
+                    MoveProgress += remaining * speed;
+                    return;
+                }
+
+                remaining -= timeToArrive;
+                ArriveAtTile();
+                if (IsOver) return;
+            }
+        }
+
+        void ArriveAtTile()
+        {
+            PlayerTile = MoveTo;
+            MoveFrom = MoveTo;
+            MoveProgress = 0f;
+            IsMoving = false;
+
+            int exitIndex = Map.ExitIndexAt(PlayerTile);
+            if (exitIndex >= 0) EndRound(Outcome.Escaped, exitIndex);
         }
 
         void StepSword(bool swordPressed)

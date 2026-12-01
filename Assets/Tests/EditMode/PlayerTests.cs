@@ -15,6 +15,81 @@ namespace Labyrinthus.Tests
             for (int i = 0; i < steps; i++) sim.Step(sim.Config.StepDt, dir, sword);
         }
 
+        // ---------------------------------------------------------------- Hareket
+
+        [Test]
+        public void MovesFourTilesPerSecond()
+        {
+            var sim = NewSim();
+            Hold(sim, Direction.Right, 10); // 0,5 sn → 2 kare
+
+            Assert.That(sim.PlayerX, Is.EqualTo(6f).Within(0.02f));
+            Assert.That(sim.PlayerY, Is.EqualTo(4f).Within(1e-5f));
+            Assert.That(sim.LastMoveDirection, Is.EqualTo(Direction.Right));
+        }
+
+        [Test]
+        public void CannotWalkIntoWall()
+        {
+            var sim = NewSim(spawn: new Int2(1, 4));
+            Hold(sim, Direction.Up, 20);
+
+            Assert.That(sim.PlayerTile, Is.EqualTo(new Int2(1, 4)));
+            Assert.That(sim.IsMoving, Is.False);
+            Assert.That(sim.LastMoveDirection, Is.EqualTo(Direction.None), "Duvara yürümek hareket sayılmaz.");
+        }
+
+        [Test]
+        public void FinishesTileAfterKeyIsReleased()
+        {
+            var sim = NewSim();
+            Hold(sim, Direction.Right, 1);
+            Assert.That(sim.IsMoving, Is.True);
+
+            Hold(sim, Direction.None, 10);
+
+            Assert.That(sim.PlayerTile, Is.EqualTo(new Int2(5, 4)));
+            Assert.That(sim.IsMoving, Is.False);
+            Assert.That(sim.PlayerX, Is.EqualTo(5f).Within(1e-5f));
+        }
+
+        [Test]
+        public void CurrentTileSwitchesAtHalfway()
+        {
+            var sim = NewSim();
+            Hold(sim, Direction.Right, 2); // ilerleme 0,4
+            Assert.That(sim.PlayerCurrentTile, Is.EqualTo(new Int2(4, 4)));
+
+            Hold(sim, Direction.Right, 1); // ilerleme 0,6
+            Assert.That(sim.PlayerCurrentTile, Is.EqualTo(new Int2(5, 4)));
+        }
+
+        [Test]
+        public void LeftoverTimeCarriesToNextTile()
+        {
+            var sim = NewSim();
+            for (int i = 0; i < 3; i++) sim.Step(0.1f, Direction.Right); // 0,3 sn → 1,2 kare
+
+            Assert.That(sim.PlayerTile, Is.EqualTo(new Int2(5, 4)));
+            Assert.That(sim.IsMoving, Is.True);
+            Assert.That(sim.PlayerX, Is.EqualTo(5.2f).Within(0.01f));
+        }
+
+        [Test]
+        public void ReachingExitEscapes()
+        {
+            var sim = NewSim();
+            var outcomes = new List<Outcome>();
+            sim.RoundEnded += outcomes.Add;
+
+            Hold(sim, Direction.Right, 30);
+
+            Assert.That(sim.Outcome, Is.EqualTo(Outcome.Escaped));
+            Assert.That(sim.EscapedExitIndex, Is.EqualTo(2));
+            Assert.That(sim.PlayerTile, Is.EqualTo(new Int2(8, 4)));
+            Assert.That(outcomes, Is.EqualTo(new[] { Outcome.Escaped }));
+        }
+
         // ---------------------------------------------------------------- Can
 
         [Test]
