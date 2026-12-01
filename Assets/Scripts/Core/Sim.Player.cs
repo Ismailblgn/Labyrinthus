@@ -2,7 +2,6 @@ namespace Labyrinthus.Core
 {
     // Sahibi: İsmail (feature/maze-core, feature/input-effects).
     // Hareket, can, dokunulmazlık, kılıç, süre ve girdi katmanı burada.
-    // Şimdilik iskelet: oyuncu hareket etmiyor, hasar almıyor, süre akmıyor.
     public sealed partial class Sim
     {
         /// <summary>Oyuncunun durduğu ya da hareketin başladığı kare.</summary>
@@ -49,37 +48,110 @@ namespace Labyrinthus.Core
             swordCooldownLeft = 0f;
         }
 
+        // ---------------------------------------------------------------- Can
+
         /// <summary>Oyuncuya 1 hasar. Dokunulmazsa ya da tur bittiyse false.</summary>
         public bool TryDamage()
         {
-            // TODO(İsmail): can, dokunulmazlık, RaiseDamaged, PlayerDamaged olayı, 0 canda EndRound(Outcome.Died).
-            return false;
+            if (IsOver || IsInvulnerable) return false;
+
+            Lives--;
+            invulnerableLeft = Config.InvulnerabilityTime;
+            RaiseDamaged(Lives);
+            Emit(SimEventType.PlayerDamaged, PlayerCurrentTile, Lives);
+
+            if (Lives <= 0) EndRound(Outcome.Died);
+            return true;
         }
 
         void TickPlayerTimers(float dt)
         {
-            // TODO(İsmail): invulnerableLeft ve swordCooldownLeft için CountDown.
+            invulnerableLeft = CountDown(invulnerableLeft, dt);
+            swordCooldownLeft = CountDown(swordCooldownLeft, dt);
         }
 
+        // ---------------------------------------------------------------- Girdi katmanı
+
+        /// <summary>Ters tuş aktifse yönü çevirir. Bot da insan da buradan geçer.</summary>
         Direction ApplyInputEffects(Direction input)
         {
-            // TODO(İsmail): IsReversed ise input.Opposite().
-            return input;
+            return IsReversed ? input.Opposite() : input;
         }
 
+        // ---------------------------------------------------------------- Hareket
+
+        // Bir Step'te en fazla kaç kare geçilebileceğinin güvenlik sınırı (sonsuz döngüye karşı).
+        const int MaxTilesPerStep = 8;
+
+        /// <summary>
+        /// Kare tabanlı hareket. Yön sadece kare merkezindeyken okunur; hareket başladıysa tuş bırakılsa da
+        /// kare tamamlanır. Bir karede artan süre bir sonraki kareye aktarılır, böylece kareler arasında takılma olmaz.
+        /// </summary>
         void StepMovement(float dt, Direction input)
         {
-            // TODO(İsmail): kare tabanlı hareket, artan sürenin aktarılması, çıkışa ulaşınca EndRound(Outcome.Escaped, i).
+            float remaining = dt;
+
+            for (int i = 0; i < MaxTilesPerStep && remaining > TimeEpsilon; i++)
+            {
+                if (!IsMoving)
+                {
+                    if (input == Direction.None) return;
+
+                    var target = PlayerTile + input.ToInt2();
+                    if (IsBlocked(target)) return;
+
+                    LastMoveDirection = input;
+                    MoveFrom = PlayerTile;
+                    MoveTo = target;
+                    MoveProgress = 0f;
+                    IsMoving = true;
+                }
+
+                // Hız her karede yeniden okunur: oyuncu buza girip çıkınca hemen etkilenir.
+                float speed = Config.PlayerSpeed * SpeedMultiplier;
+                float timeToArrive = (1f - MoveProgress) / speed;
+
+                if (remaining + TimeEpsilon < timeToArrive)
+                {
+                    MoveProgress += remaining * speed;
+                    return;
+                }
+
+                remaining -= timeToArrive;
+                ArriveAtTile();
+                if (IsOver) return;
+            }
         }
+
+        void ArriveAtTile()
+        {
+            PlayerTile = MoveTo;
+            MoveFrom = MoveTo;
+            MoveProgress = 0f;
+            IsMoving = false;
+
+            int exitIndex = Map.ExitIndexAt(PlayerTile);
+            if (exitIndex >= 0) EndRound(Outcome.Escaped, exitIndex);
+        }
+
+        // ---------------------------------------------------------------- Kılıç
 
         void StepSword(bool swordPressed)
         {
-            // TODO(İsmail): kılıç cooldown'u, SwordSwing olayı; küreyi kesme kısmı TryCutOrb() ile (Sim.Wizard.cs).
+            if (!swordPressed || !SwordReady) return;
+
+            swordCooldownLeft = Config.SwordCooldown;
+            Emit(SimEventType.SwordSwing, PlayerCurrentTile);
+            TryCutOrb();
         }
+
+        // ---------------------------------------------------------------- Süre
 
         void StepRoundTimer(float dt)
         {
-            // TODO(İsmail): ElapsedTime, TimeLeft, 0'da EndRound(Outcome.TimeUp).
+            ElapsedTime += dt;
+            TimeLeft = CountDown(TimeLeft, dt);
+            if (TimeLeft <= 0f) EndRound(Outcome.TimeUp);
         }
     }
 }

@@ -142,3 +142,6 @@ crashlytics-build.properties
 /DotnetTests/bin/
 /DotnetTests/obj/
 /DotnetTests/TestResults/
+
+# Editör ayarlarý (kiþisel)
+/.vscode/
