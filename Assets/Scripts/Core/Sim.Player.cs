@@ -2,7 +2,6 @@ namespace Labyrinthus.Core
 {
     // Sahibi: İsmail (feature/maze-core, feature/input-effects).
     // Hareket, can, dokunulmazlık, kılıç, süre ve girdi katmanı burada.
-    // Şimdilik iskelet: oyuncu hareket etmiyor, hasar almıyor, süre akmıyor.
     public sealed partial class Sim
     {
         /// <summary>Oyuncunun durduğu ya da hareketin başladığı kare.</summary>
@@ -77,9 +76,13 @@ namespace Labyrinthus.Core
             // TODO(İsmail): kılıç cooldown'u, SwordSwing olayı; küreyi kesme kısmı TryCutOrb() ile (Sim.Wizard.cs).
         }
 
+        // ---------------------------------------------------------------- Süre
+
         void StepRoundTimer(float dt)
         {
-            // TODO(İsmail): ElapsedTime, TimeLeft, 0'da EndRound(Outcome.TimeUp).
+            ElapsedTime += dt;
+            TimeLeft = CountDown(TimeLeft, dt);
+            if (TimeLeft <= 0f) EndRound(Outcome.TimeUp);
         }
     }
 }
