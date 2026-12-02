@@ -30,6 +30,12 @@ namespace Labyrinthus.Game
 
         public DebugKeys DebugKeys => debugKeysEnabled ? debugKeys : null;
 
+        /// <summary>Test tuşları açık mı. Start'tan önce kapatılırsa test paneli de eklenmez (WizardAI kapatıyor).</summary>
+        public bool DebugKeysEnabled { get => debugKeysEnabled; set => debugKeysEnabled = value; }
+
+        /// <summary>Her Sim.Step'ten hemen sonra (turu bitiren adımda da). WizardAI büyücünün kararlarını buradan veriyor.</summary>
+        public event System.Action<Sim> Stepped;
+
         // Sabit adım: Sim 20 Hz'de (0,05 sn) ilerliyor, ekran ise iki adım arasını yumuşatıyor (lerp).
         float accumulator;
         Vector2 previousPosition;
@@ -87,6 +93,7 @@ namespace Labyrinthus.Game
             {
                 previousPosition = currentPosition;
                 Sim.Step(dt, input.Direction, input.ConsumeSword());
+                Stepped?.Invoke(Sim);
                 currentPosition = PlayerPosition();
                 accumulator -= dt;
             }
