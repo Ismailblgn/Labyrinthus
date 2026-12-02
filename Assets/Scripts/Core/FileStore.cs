@@ -32,7 +32,9 @@ namespace Labyrinthus.Core
         /// <summary>Dosyanın tam yolu. Dosya adı klasör içermemeli (ör. "fresh.json").</summary>
         public string PathOf(string fileName)
         {
-            if (string.IsNullOrEmpty(fileName) || fileName != Path.GetFileName(fileName) || fileName == "." || fileName == "..")
+            // '\' Linux'ta ve WebGL'de ayırıcı sayılmadığı için Path.GetFileName'e bırakılmıyor, ikisi de açıkça reddediliyor.
+            if (string.IsNullOrEmpty(fileName) || fileName.IndexOf('/') >= 0 || fileName.IndexOf('\\') >= 0 ||
+                fileName == "." || fileName == "..")
                 throw new ArgumentException("Geçersiz dosya adı: " + fileName, nameof(fileName));
             return Path.Combine(DirectoryPath, fileName);
         }
