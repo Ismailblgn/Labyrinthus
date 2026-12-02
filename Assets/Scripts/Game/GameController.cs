@@ -26,6 +26,7 @@ namespace Labyrinthus.Game
         PlayerView player;
         WizardView wizard;
         EffectsView effects;
+        WizardAI wizardAI;
         readonly KeyboardInput input = new KeyboardInput();
         readonly DebugKeys debugKeys = new DebugKeys();
 
@@ -47,6 +48,7 @@ namespace Labyrinthus.Game
         void Start()
         {
             rng = seed == 0 ? new System.Random() : new System.Random(seed);
+            wizardAI = GetComponent<WizardAI>();
             maze = new MazeRenderer(transform);
             player = new PlayerView(transform);
             wizard = new WizardView(transform);
@@ -61,7 +63,8 @@ namespace Labyrinthus.Game
         {
             var maps = Maps.All();
             var map = maps[rng.Next(maps.Count)];
-            Sim = new Sim(map, new SimConfig(), rng);
+            // Zorluk büyücünün cooldown'larını değiştiriyor (Kolay ×1,5, Orta ×1, Zor ×0,7); epsilonu WizardAI ayarlıyor.
+            Sim = new Sim(map, SimConfig.ForDifficulty(CurrentDifficulty), rng);
 
             maze.Build(map);
             FitCamera(map);
@@ -107,6 +110,9 @@ namespace Labyrinthus.Game
             wizard.Sync(Sim, shownPosition);
             effects.Tick(Time.deltaTime, shownPosition);
         }
+
+        /// <summary>Yapay zekâ varsa onun zorluğu (ana menüden gelecek), yoksa Orta.</summary>
+        Difficulty CurrentDifficulty => wizardAI != null ? wizardAI.Difficulty : Difficulty.Normal;
 
         Vector2 PlayerPosition() => new Vector2(Sim.PlayerX, Sim.PlayerY);
 
