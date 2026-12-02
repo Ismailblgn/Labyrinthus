@@ -43,6 +43,7 @@ namespace Labyrinthus.Game
             player = new PlayerView(transform);
             if (GetComponent<HudView>() == null) gameObject.AddComponent<HudView>();
             if (GetComponent<RoundEndView>() == null) gameObject.AddComponent<RoundEndView>();
+            if (debugKeysEnabled && GetComponent<DebugPanel>() == null) gameObject.AddComponent<DebugPanel>();
             StartRound();
         }
 
