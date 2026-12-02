@@ -98,9 +98,10 @@ namespace Labyrinthus.Game
                 accumulator -= dt;
             }
 
-            player.SetPosition(Vector2.Lerp(previousPosition, currentPosition, accumulator / dt));
+            var shownPosition = Vector2.Lerp(previousPosition, currentPosition, accumulator / dt);
+            player.SetPosition(shownPosition);
             player.SetBlinking(Sim.IsInvulnerable, Time.time);
-            wizard.Sync(Sim);
+            wizard.Sync(Sim, shownPosition);
         }
 
         Vector2 PlayerPosition() => new Vector2(Sim.PlayerX, Sim.PlayerY);
