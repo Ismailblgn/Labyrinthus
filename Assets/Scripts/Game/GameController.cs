@@ -1,0 +1,105 @@
+using Labyrinthus.Core;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Labyrinthus.Game
+{
+    /// <summary>
+    /// Oyun sahnesinin ana bileşeni: bir tur (Sim) kurar, klavyeyi okur, Sim'i sabit adımla ilerletir ve çizer.
+    /// Sahnede "Game" adlı boş bir GameObject'e eklenir.
+    /// </summary>
+    public sealed class GameController : MonoBehaviour
+    {
+        [Tooltip("0 ise her açılışta farklı; başka bir sayı aynı başlangıç noktasını verir (test için).")]
+        [SerializeField] int seed = 0;
+
+        static readonly Color BackgroundColor = new Color32(0x14, 0x11, 0x18, 0xFF);
+
+        // Takılma (ör. pencere sürüklenirken) sonrası simülasyonun bir anda çok adım atmaması için üst sınır.
+        const float MaxAccumulator = 0.25f;
+
+        System.Random rng;
+        MazeRenderer maze;
+        PlayerView player;
+        readonly KeyboardInput input = new KeyboardInput();
+
+        // Sabit adım: Sim 20 Hz'de (0,05 sn) ilerliyor, ekran ise iki adım arasını yumuşatıyor (lerp).
+        float accumulator;
+        Vector2 previousPosition;
+        Vector2 currentPosition;
+
+        public Sim Sim { get; private set; }
+
+        void Start()
+        {
+            rng = seed == 0 ? new System.Random() : new System.Random(seed);
+            maze = new MazeRenderer(transform);
+            player = new PlayerView(transform);
+            if (GetComponent<HudView>() == null) gameObject.AddComponent<HudView>();
+            if (GetComponent<RoundEndView>() == null) gameObject.AddComponent<RoundEndView>();
+            StartRound();
+        }
+
+        void StartRound()
+        {
+            var maps = Maps.All();
+            var map = maps[rng.Next(maps.Count)];
+            Sim = new Sim(map, new SimConfig(), rng);
+
+            maze.Build(map);
+            FitCamera(map);
+
+            input.Clear();
+            accumulator = 0f;
+            previousPosition = currentPosition = PlayerPosition();
+            player.SetPosition(currentPosition);
+        }
+
+        void Update()
+        {
+            input.Poll();
+            if (Sim == null) return;
+
+            // Tur bitince R ile yeni tur (harita ve başlangıç noktası yeniden seçilir).
+            if (Sim.IsOver)
+            {
+                var keyboard = Keyboard.current;
+                if (keyboard != null && keyboard.rKey.wasPressedThisFrame) StartRound();
+                player.SetBlinking(false, Time.time);
+                return;
+            }
+
+            float dt = Sim.Config.StepDt;
+            accumulator = Mathf.Min(accumulator + Time.deltaTime, MaxAccumulator);
+            while (accumulator >= dt)
+            {
+                previousPosition = currentPosition;
+                Sim.Step(dt, input.Direction, input.ConsumeSword());
+                currentPosition = PlayerPosition();
+                accumulator -= dt;
+            }
+
+            player.SetPosition(Vector2.Lerp(previousPosition, currentPosition, accumulator / dt));
+            player.SetBlinking(Sim.IsInvulnerable, Time.time);
+        }
+
+        Vector2 PlayerPosition() => new Vector2(Sim.PlayerX, Sim.PlayerY);
+
+        /// <summary>Kamerayı haritanın ortasına alır, haritanın tamamı ekrana sığacak şekilde büyütür ve üstte gösterge için boşluk bırakır.</summary>
+        void FitCamera(MapData map)
+        {
+            var cam = Camera.main;
+            if (cam == null) return;
+
+            const float margin = 1f;
+            const float hudSpace = 1.5f; // üstte can ve süre göstergesi için boşluk (kare cinsinden)
+            cam.orthographic = true;
+            cam.backgroundColor = BackgroundColor;
+            cam.transform.position = new Vector3((map.Width - 1) / 2f, (map.Height - 1) / 2f + hudSpace / 2f, -10f);
+
+            float halfHeight = map.Height / 2f + margin + hudSpace / 2f;
+            float halfWidth = map.Width / 2f + margin;
+            cam.orthographicSize = Mathf.Max(halfHeight, halfWidth / cam.aspect);
+        }
+    }
+}
