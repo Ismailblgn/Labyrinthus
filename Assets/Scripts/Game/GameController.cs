@@ -25,6 +25,7 @@ namespace Labyrinthus.Game
         MazeRenderer maze;
         PlayerView player;
         WizardView wizard;
+        EffectsView effects;
         readonly KeyboardInput input = new KeyboardInput();
         readonly DebugKeys debugKeys = new DebugKeys();
 
@@ -49,6 +50,7 @@ namespace Labyrinthus.Game
             maze = new MazeRenderer(transform);
             player = new PlayerView(transform);
             wizard = new WizardView(transform);
+            effects = new EffectsView(transform);
             if (GetComponent<HudView>() == null) gameObject.AddComponent<HudView>();
             if (GetComponent<RoundEndView>() == null) gameObject.AddComponent<RoundEndView>();
             if (debugKeysEnabled && GetComponent<DebugPanel>() == null) gameObject.AddComponent<DebugPanel>();
@@ -69,6 +71,7 @@ namespace Labyrinthus.Game
             previousPosition = currentPosition = PlayerPosition();
             player.SetPosition(currentPosition);
             wizard.Clear();
+            effects.Attach(Sim);
         }
 
         void Update()
@@ -102,6 +105,7 @@ namespace Labyrinthus.Game
             player.SetPosition(shownPosition);
             player.SetBlinking(Sim.IsInvulnerable, Time.time);
             wizard.Sync(Sim, shownPosition);
+            effects.Tick(Time.deltaTime, shownPosition);
         }
 
         Vector2 PlayerPosition() => new Vector2(Sim.PlayerX, Sim.PlayerY);
