@@ -48,8 +48,9 @@ namespace Labyrinthus.Core
             if (cooldownLeft[CooldownGroup(action)] > 0f) return ActionResult.OnCooldown;
 
             if (action.IsWall()) return PlaceWall(action.WallExitIndex());
+            if (action == WizardAction.Spike) return PlaceSpike();
 
-            // TODO(Yasir): diken (feature/wizard-spike), küre (feature/ice-orb), ters tuş (feature/reverse-controls).
+            // TODO(Yasir): küre (feature/ice-orb), ters tuş (feature/reverse-controls).
             return ActionResult.Invalid;
         }
 
@@ -132,7 +133,9 @@ namespace Labyrinthus.Core
         /// <summary>Duvarın konduğu karedeki şeyler: küre orada patlar (Crushed), diken iptal olur, buz silinir.</summary>
         void OnWallPlaced(Int2 tile)
         {
-            // TODO(Yasir): küre (feature/ice-orb), diken (feature/wizard-spike), buz (feature/ice-orb).
+            int spike = SpikeIndexAt(tile);
+            if (spike >= 0) RetractSpike(spike);
+            // TODO(Yasir): küre (feature/ice-orb), buz (feature/ice-orb).
         }
 
         bool IsWizardWall(Int2 p)
@@ -158,9 +161,76 @@ namespace Labyrinthus.Core
             // TODO(Yasir): feature/ice-orb
         }
 
+        // ---------------------------------------------------------------- Diken
+
+        readonly List<Spike> spikes = new List<Spike>();
+
+        /// <summary>Haritadaki dikenler (uyarıda ya da açık), atılma sırasıyla.</summary>
+        public IReadOnlyList<Spike> Spikes => spikes;
+
+        /// <summary>Karede diken (uyarıda ya da açık) var mı. Bot dikenli kareden kaçarken kullanır.</summary>
+        public bool HasSpikeAt(Int2 tile) => SpikeIndexAt(tile) >= 0;
+
+        /// <summary>Oyuncunun karesine (PlayerCurrentTile) diken atar. Aynı karede diken varsa yerini alır.</summary>
+        ActionResult PlaceSpike()
+        {
+            var tile = PlayerCurrentTile;
+            int old = SpikeIndexAt(tile);
+            if (old >= 0) spikes.RemoveAt(old); // Yerini alan diken için "çekildi" olayı yok, yeni uyarı geliyor.
+
+            spikes.Add(new Spike(tile, Config.SpikeWarningTime));
+            Emit(SimEventType.SpikeWarning, tile);
+            StartCooldown(WizardAction.Spike);
+            return ActionResult.Ok;
+        }
+
+        /// <summary>
+        /// Uyarı bitince diken açılır, açık kalma süresi bitince çekilir. Açık dikenin üstündeki oyuncu hasar alır;
+        /// dokunulmazlık 1 sn, açık kalma 2 sn olduğu için bir diken en fazla 2 can götürür.
+        /// </summary>
         void StepSpikes(float dt)
         {
-            // TODO(Yasir): feature/wizard-spike
+            for (int i = spikes.Count - 1; i >= 0; i--)
+            {
+                var spike = spikes[i];
+                spike.PhaseLeft = CountDown(spike.PhaseLeft, dt);
+                if (spike.PhaseLeft > 0f) continue;
+
+                if (spike.IsRaised)
+                {
+                    RetractSpike(i);
+                }
+                else
+                {
+                    spike.IsRaised = true;
+                    spike.PhaseLeft = Config.SpikeActiveTime;
+                    Emit(SimEventType.SpikeRaised, spike.Tile);
+                }
+            }
+
+            var playerTile = PlayerCurrentTile;
+            for (int i = 0; i < spikes.Count; i++)
+            {
+                if (spikes[i].IsRaised && spikes[i].Tile == playerTile)
+                {
+                    TryDamage();
+                    break; // Bir karede tek diken olabilir.
+                }
+            }
+        }
+
+        void RetractSpike(int index)
+        {
+            var tile = spikes[index].Tile;
+            spikes.RemoveAt(index);
+            Emit(SimEventType.SpikeRetracted, tile);
+        }
+
+        int SpikeIndexAt(Int2 tile)
+        {
+            for (int i = 0; i < spikes.Count; i++)
+                if (spikes[i].Tile == tile) return i;
+            return -1;
         }
 
         void StepIce(float dt)
