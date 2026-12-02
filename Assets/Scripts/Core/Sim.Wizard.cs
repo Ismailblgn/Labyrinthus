@@ -15,7 +15,6 @@ namespace Labyrinthus.Core
         readonly List<int> wallExits = new List<int>();
         bool[] exitClosed;
 
-        public bool IsReversed { get; private set; }
 
 
         /// <summary>Büyücünün duvar sayısı (en fazla Config.MaxWalls).</summary>
@@ -45,8 +44,8 @@ namespace Labyrinthus.Core
             if (action.IsWall()) return PlaceWall(action.WallExitIndex());
             if (action == WizardAction.Spike) return PlaceSpike();
             if (action == WizardAction.IceOrb) return LaunchOrb();
+            if (action == WizardAction.ReverseControls) return StartReverse();
 
-            // TODO(Yasir): ters tuş (feature/reverse-controls).
             return ActionResult.Invalid;
         }
 
@@ -326,12 +325,38 @@ namespace Labyrinthus.Core
             }
         }
 
-        // ---------------------------------------------------------------- Diğerleri
+        // ---------------------------------------------------------------- Ters tuş
+
+        /// <summary>Oyuncunun yön tuşları ters mi. Çevirme İsmail'in girdi katmanında (ApplyInputEffects).</summary>
+        public bool IsReversed => ReverseLeft > 0f;
+
+        /// <summary>Ters tuşun kalan süresi (sn), etkin değilse 0.</summary>
+        public float ReverseLeft { get; private set; }
+
+        /// <summary>
+        /// Yönleri Config.ReverseDuration boyunca ters çevirir. Etki sürerken tekrar seçilirse süre yenilenir,
+        /// ReverseStarted tekrar yayınlanmaz.
+        /// </summary>
+        ActionResult StartReverse()
+        {
+            bool wasReversed = IsReversed;
+            ReverseLeft = Config.ReverseDuration;
+            if (!wasReversed) Emit(SimEventType.ReverseStarted, PlayerCurrentTile);
+            StartCooldown(WizardAction.ReverseControls);
+            return ActionResult.Ok;
+        }
+
+        // ---------------------------------------------------------------- Sayaçlar
 
         void TickWizardTimers(float dt)
         {
             for (int i = 0; i < CdCount; i++) cooldownLeft[i] = CountDown(cooldownLeft[i], dt);
-            // TODO(Yasir): ters tuş süresi (feature/reverse-controls).
+
+            if (ReverseLeft > 0f)
+            {
+                ReverseLeft = CountDown(ReverseLeft, dt);
+                if (ReverseLeft <= 0f) Emit(SimEventType.ReverseEnded, PlayerCurrentTile);
+            }
         }
 
         // ---------------------------------------------------------------- Diken
