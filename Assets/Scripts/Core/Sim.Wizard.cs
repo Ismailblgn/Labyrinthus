@@ -17,11 +17,6 @@ namespace Labyrinthus.Core
 
         public bool IsReversed { get; private set; }
 
-        /// <summary>Oyuncunun karesi (PlayerCurrentTile) buzlu mu.</summary>
-        public bool IsOnIce => false; // TODO(Yasir): buz katmanı (feature/ice-orb)
-
-        /// <summary>Kılıçla kesilen küre sayısı (ödül için).</summary>
-        public int OrbsCut { get; private set; }
 
         /// <summary>Büyücünün duvar sayısı (en fazla Config.MaxWalls).</summary>
         public int WallCount => wallExits.Count;
@@ -49,8 +44,9 @@ namespace Labyrinthus.Core
 
             if (action.IsWall()) return PlaceWall(action.WallExitIndex());
             if (action == WizardAction.Spike) return PlaceSpike();
+            if (action == WizardAction.IceOrb) return LaunchOrb();
 
-            // TODO(Yasir): küre (feature/ice-orb), ters tuş (feature/reverse-controls).
+            // TODO(Yasir): ters tuş (feature/reverse-controls).
             return ActionResult.Invalid;
         }
 
@@ -133,9 +129,13 @@ namespace Labyrinthus.Core
         /// <summary>Duvarın konduğu karedeki şeyler: küre orada patlar (Crushed), diken iptal olur, buz silinir.</summary>
         void OnWallPlaced(Int2 tile)
         {
+            // Duvar karesi artık kapalı olduğu için ezilen kürenin patlaması buz bırakmaz.
+            if (Orb != null && Orb.Occupies(tile)) Explode(tile, OrbEndReason.Crushed);
+
             int spike = SpikeIndexAt(tile);
             if (spike >= 0) RetractSpike(spike);
-            // TODO(Yasir): küre (feature/ice-orb), buz (feature/ice-orb).
+
+            if (ice.Remove(tile)) Emit(SimEventType.IceMelted, tile);
         }
 
         bool IsWizardWall(Int2 p)
@@ -145,20 +145,193 @@ namespace Labyrinthus.Core
             return false;
         }
 
-        // ---------------------------------------------------------------- Diğerleri
+        // ---------------------------------------------------------------- Buz küresi
 
-        /// <summary>Kılıç küreye yetişiyorsa küreyi keser. İsmail'in StepSword'u çağırır.</summary>
-        bool TryCutOrb() => false; // TODO(Yasir): feature/ice-orb
+        /// <summary>Haritadaki küre, yoksa null. Aynı anda en fazla 1 küre olur.</summary>
+        public IceOrb Orb { get; private set; }
+
+        /// <summary>Kılıçla kesilen küre sayısı (ödül için).</summary>
+        public int OrbsCut { get; private set; }
+
+        // Küre ve doğma yeri için oyuncunun karesinden BFS. Bir kez ayrılıp tekrar kullanılıyor.
+        DistanceField playerField;
+
+        DistanceField ComputePlayerField()
+        {
+            if (playerField == null) playerField = new DistanceField(Map.Width, Map.Height);
+            playerField.Compute(PlayerCurrentTile, IsBlocked);
+            return playerField;
+        }
+
+        /// <summary>
+        /// Küre oyuncudan BFS mesafesi Config.OrbSpawnDistance olan bir karede doğar: oyuncunun son hareket yönünün
+        /// en tersinde kalan (Dot en küçük), eşitlikte rastgele. O mesafede kare yoksa ulaşılabilen en uzak kare.
+        /// Çıkış kareleri aday olmaz. Haritada küre varsa ya da aday yoksa Invalid.
+        /// </summary>
+        ActionResult LaunchOrb()
+        {
+            if (Orb != null) return ActionResult.Invalid;
+
+            var field = ComputePlayerField();
+            var player = PlayerCurrentTile;
+            var dir = LastMoveDirection.ToInt2();
+
+            for (int d = System.Math.Min(Config.OrbSpawnDistance, field.MaxDistance); d >= 1; d--)
+            {
+                var candidates = field.TilesAtDistance(d);
+                candidates.RemoveAll(t => Map.IsExit(t));
+                if (candidates.Count == 0) continue;
+
+                int bestDot = int.MaxValue;
+                var best = new List<Int2>();
+                foreach (var c in candidates)
+                {
+                    int dot = Int2.Dot(c - player, dir);
+                    if (dot < bestDot)
+                    {
+                        bestDot = dot;
+                        best.Clear();
+                    }
+                    if (dot == bestDot) best.Add(c);
+                }
+
+                var tile = best[Rng.Next(best.Count)];
+                Orb = new IceOrb(tile, Config.OrbLifetime);
+                Emit(SimEventType.OrbSpawned, tile);
+                StartCooldown(WizardAction.IceOrb);
+                return ActionResult.Ok;
+            }
+
+            return ActionResult.Invalid;
+        }
+
+        /// <summary>
+        /// Süre dolunca küre kendi karesinde patlar. Küre her kareye varınca oyuncunun karesinden BFS yapıp
+        /// mesafesi en küçük komşuya geçer (duvardan geçmez, dikenin üstünden geçer). Oyuncuya değince
+        /// oyuncunun karesinde patlar.
+        /// </summary>
+        void StepOrb(float dt)
+        {
+            if (Orb == null) return;
+
+            Orb.LifeLeft = CountDown(Orb.LifeLeft, dt);
+            if (Orb.LifeLeft <= 0f)
+            {
+                Explode(Orb.CurrentTile, OrbEndReason.Expired);
+                return;
+            }
+
+            MoveOrb(dt);
+
+            if (OrbDistanceToPlayer() < Config.OrbHitDistance)
+                Explode(PlayerCurrentTile, OrbEndReason.HitPlayer);
+        }
+
+        void MoveOrb(float dt)
+        {
+            float remaining = dt;
+            for (int i = 0; i < MaxTilesPerStep && remaining > TimeEpsilon; i++)
+            {
+                if (!Orb.IsMoving)
+                {
+                    if (!ComputePlayerField().TryStepToward(Orb.MoveFrom, out var next)) return;
+                    Orb.MoveTo = next;
+                    Orb.MoveProgress = 0f;
+                    Orb.IsMoving = true;
+                }
+
+                float timeToArrive = (1f - Orb.MoveProgress) / Config.OrbSpeed;
+                if (remaining + TimeEpsilon < timeToArrive)
+                {
+                    Orb.MoveProgress += remaining * Config.OrbSpeed;
+                    return;
+                }
+
+                remaining -= timeToArrive;
+                Orb.MoveFrom = Orb.MoveTo;
+                Orb.MoveProgress = 0f;
+                Orb.IsMoving = false;
+            }
+        }
+
+        float OrbDistanceToPlayer()
+        {
+            float dx = Orb.X - PlayerX, dy = Orb.Y - PlayerY;
+            return (float)System.Math.Sqrt(dx * dx + dy * dy);
+        }
+
+        /// <summary>Kılıç küreye yetişiyorsa (merkezden merkeze Config.SwordRange) küreyi keser. İsmail'in StepSword'u çağırır.</summary>
+        bool TryCutOrb()
+        {
+            if (Orb == null || OrbDistanceToPlayer() >= Config.SwordRange) return false;
+            OrbsCut++;
+            Explode(Orb.CurrentTile, OrbEndReason.Cut);
+            return true;
+        }
+
+        /// <summary>
+        /// Kürenin bütün patlamaları buradan geçer: küre kalkar, merkezden Config.IceRadius kadar buz yayılır.
+        /// Değdiyse oyuncu hasar alır (dokunulmazsa almaz, küre yine patlar).
+        /// </summary>
+        void Explode(Int2 center, OrbEndReason reason)
+        {
+            Orb = null;
+            Emit(SimEventType.OrbExploded, center, (int)reason);
+            SpreadIce(center);
+            if (reason == OrbEndReason.HitPlayer) TryDamage();
+        }
+
+        // ---------------------------------------------------------------- Buz
+
+        readonly Dictionary<Int2, float> ice = new Dictionary<Int2, float>();
+        readonly List<Int2> meltBuffer = new List<Int2>();
+
+        /// <summary>Buzlu kareler ve erimelerine kalan süre (sn).</summary>
+        public IReadOnlyDictionary<Int2, float> IceTiles => ice;
+
+        /// <summary>Oyuncunun karesi (PlayerCurrentTile) buzlu mu.</summary>
+        public bool IsOnIce => ice.ContainsKey(PlayerCurrentTile);
+
+        /// <summary>
+        /// Merkezden buz yayar. Buz duvarın (büyücününki dahil) arkasına geçmez. Zaten buzlu karede erime süresi
+        /// yenilenir, üst üste binmez. IceAdded olayının Value'su merkezden adım sayısı.
+        /// </summary>
+        internal void SpreadIce(Int2 center)
+        {
+            foreach (var (tile, step) in IceSpread.GetIceTiles(center, Config.IceRadius, IsBlocked))
+            {
+                ice[tile] = Config.IceMeltTime;
+                Emit(SimEventType.IceAdded, tile, step);
+            }
+        }
+
+        void StepIce(float dt)
+        {
+            if (ice.Count == 0) return;
+
+            meltBuffer.Clear();
+            meltBuffer.AddRange(ice.Keys);
+            foreach (var tile in meltBuffer)
+            {
+                float left = CountDown(ice[tile], dt);
+                if (left > 0f)
+                {
+                    ice[tile] = left;
+                }
+                else
+                {
+                    ice.Remove(tile);
+                    Emit(SimEventType.IceMelted, tile);
+                }
+            }
+        }
+
+        // ---------------------------------------------------------------- Diğerleri
 
         void TickWizardTimers(float dt)
         {
             for (int i = 0; i < CdCount; i++) cooldownLeft[i] = CountDown(cooldownLeft[i], dt);
             // TODO(Yasir): ters tuş süresi (feature/reverse-controls).
-        }
-
-        void StepOrb(float dt)
-        {
-            // TODO(Yasir): feature/ice-orb
         }
 
         // ---------------------------------------------------------------- Diken
@@ -231,11 +404,6 @@ namespace Labyrinthus.Core
             for (int i = 0; i < spikes.Count; i++)
                 if (spikes[i].Tile == tile) return i;
             return -1;
-        }
-
-        void StepIce(float dt)
-        {
-            // TODO(Yasir): buzun erimesi (feature/ice-orb)
         }
     }
 }
