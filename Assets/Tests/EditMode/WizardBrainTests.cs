@@ -83,7 +83,7 @@ namespace Labyrinthus.Tests
         public void InvalidActionIsPenalised()
         {
             // Cooldown yok: ikinci duvar aynı (kapalı) çıkışa → geçersiz.
-            var sim = NewSim(new SimConfig { CooldownMultiplier = 0f });
+            var sim = NewSim(TestMaps.NoWallDistanceRule(new SimConfig { CooldownMultiplier = 0f }));
             var log = new List<Experience>();
             var brain = NewBrain(sim, NewAgent(), log, WizardAction.WallExit0);
 

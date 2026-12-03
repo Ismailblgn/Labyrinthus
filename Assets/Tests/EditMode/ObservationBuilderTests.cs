@@ -10,7 +10,7 @@ namespace Labyrinthus.Tests
         const int MaxDistance = 9; // üst çıkıştan (1,2)'ye: (4,8)→(4,2)→(1,2)
 
         static Sim NewSim(SimConfig config = null, MapData map = null) =>
-            new Sim(map ?? TestMaps.FourExits(), config ?? new SimConfig(), TestMaps.FourExitsSpawn, new Random(1));
+            new Sim(map ?? TestMaps.FourExits(), config ?? TestMaps.NoWallDistanceRule(), TestMaps.FourExitsSpawn, new Random(1));
 
         static void Hold(Sim sim, Direction dir, int steps)
         {

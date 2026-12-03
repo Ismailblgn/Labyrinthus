@@ -8,7 +8,7 @@ namespace Labyrinthus.Tests
     {
         // TestMaps.FourExits: oyuncu (4,4); sol çıkışın ön karesi (1,4). Diken: 1 sn uyarı, 2 sn açık, cooldown 3 sn.
         static Sim NewSim(SimConfig config = null, Int2? spawn = null) =>
-            new Sim(TestMaps.FourExits(), config ?? new SimConfig(), spawn ?? TestMaps.FourExitsSpawn);
+            new Sim(TestMaps.FourExits(), config ?? TestMaps.NoWallDistanceRule(), spawn ?? TestMaps.FourExitsSpawn);
 
         static void Hold(Sim sim, Direction dir, int steps)
         {

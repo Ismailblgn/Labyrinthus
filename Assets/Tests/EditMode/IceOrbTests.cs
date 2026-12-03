@@ -210,7 +210,7 @@ namespace Labyrinthus.Tests
         public void WallOnTheOrbCrushesIt()
         {
             // FourExits: oyuncu (5,4)'ten sola yürüyüp (4,4)'e geliyor; küre sağ çıkışın ön karesi (7,4)'te doğuyor.
-            var sim = new Sim(TestMaps.FourExits(), new SimConfig(), new Int2(5, 4));
+            var sim = new Sim(TestMaps.FourExits(), TestMaps.NoWallDistanceRule(), new Int2(5, 4));
             Hold(sim, Direction.Left, 5);
             sim.Execute(WizardAction.IceOrb);
             Assert.That(sim.Orb.MoveFrom, Is.EqualTo(new Int2(7, 4)));
@@ -299,7 +299,7 @@ namespace Labyrinthus.Tests
         public void IceDoesNotPassTheWizardWall()
         {
             // FourExits: üst çıkışın ön karesi (4,7). Duvar konunca (4,6)'dan yayılan buz (4,7) ve (4,8)'e geçmemeli.
-            var sim = new Sim(TestMaps.FourExits(), new SimConfig(), TestMaps.FourExitsSpawn);
+            var sim = new Sim(TestMaps.FourExits(), TestMaps.NoWallDistanceRule(), TestMaps.FourExitsSpawn);
             sim.Execute(WizardAction.WallExit0);
             sim.SpreadIce(new Int2(4, 6));
 
@@ -311,7 +311,7 @@ namespace Labyrinthus.Tests
         [Test]
         public void WallRemovesIceOnItsTile()
         {
-            var sim = new Sim(TestMaps.FourExits(), new SimConfig(), TestMaps.FourExitsSpawn);
+            var sim = new Sim(TestMaps.FourExits(), TestMaps.NoWallDistanceRule(), TestMaps.FourExitsSpawn);
             sim.SpreadIce(new Int2(4, 6));
             Assert.That(sim.IceTiles.ContainsKey(new Int2(4, 7)), Is.True);
             var melted = Record(sim, SimEventType.IceMelted);

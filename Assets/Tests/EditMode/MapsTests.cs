@@ -35,7 +35,8 @@ namespace Labyrinthus.Tests
         [Test]
         public void EveryMapHasLongEnoughEscapes()
         {
-            // 15x15'te kaçış ~5 sn sürüyordu ve büyücü 1–2 duvar koyabiliyordu. En az 60 kare (~15 sn) istiyoruz.
+            // 15x15'te kaçış 15–20 kare (~5 sn) sürüyordu ve büyücü 1–2 duvar koyabiliyordu. İlk 25x25 haritalarda 60+ kareydi
+            // ama büyücü her kapıyı kapatabiliyordu. Yeni haritalarda (ortada meydan, %20 döngü) en az 23 kare (~6 sn) istiyoruz.
             foreach (var map in Maps.All())
             {
                 var field = new DistanceField(map.Width, map.Height);
@@ -45,7 +46,7 @@ namespace Labyrinthus.Tests
                     int shortest = int.MaxValue;
                     foreach (var exit in map.Exits)
                         if (field[exit] < shortest) shortest = field[exit];
-                    Assert.That(shortest, Is.GreaterThanOrEqualTo(60), map.Name + " " + spawn);
+                    Assert.That(shortest, Is.GreaterThanOrEqualTo(23), map.Name + " " + spawn);
                 }
             }
         }
@@ -57,11 +58,11 @@ namespace Labyrinthus.Tests
             var map = Maps.Map1();
             var expected = new[]
             {
-                new[] { 73, 73, 97, 65 }, // (11,15): alt çıkış belirgin şekilde yakın
-                new[] { 67, 67, 91, 67 }, // (7,13): üç çıkış eşit uzaklıkta
-                new[] { 61, 61, 85, 73 }, // (9,9): üst ve sol eşit
+                new[] { 31, 43, 27, 27 }, // (11,17): sağ ve alt eşit
+                new[] { 37, 37, 33, 31 }, // (7,15): dört çıkış da 31–37
+                new[] { 45, 29, 35, 27 }, // (7,7): alt, sonra sol
             };
-            Assert.That(map.Spawns, Is.EqualTo(new[] { new Int2(11, 15), new Int2(7, 13), new Int2(9, 9) }));
+            Assert.That(map.Spawns, Is.EqualTo(new[] { new Int2(11, 17), new Int2(7, 15), new Int2(7, 7) }));
 
             var field = new DistanceField(map.Width, map.Height);
             for (int s = 0; s < map.Spawns.Count; s++)
@@ -89,12 +90,12 @@ namespace Labyrinthus.Tests
         public void Map2EscapeDistances()
         {
             var map = Maps.Map2();
-            Assert.That(map.Spawns, Is.EqualTo(new[] { new Int2(15, 17), new Int2(11, 11), new Int2(15, 9) }));
+            Assert.That(map.Spawns, Is.EqualTo(new[] { new Int2(13, 13), new Int2(17, 11), new Int2(11, 7) }));
             AssertEscapeDistances(map, new[]
             {
-                new[] { 79, 91, 123, 139 },
-                new[] { 73, 85, 117, 133 },
-                new[] { 67, 79, 111, 127 }, // en yakın üst, sonra sol
+                new[] { 25, 25, 33, 29 }, // üst ve sol eşit
+                new[] { 29, 31, 27, 31 },
+                new[] { 29, 25, 25, 25 }, // üç çıkış eşit
             });
         }
 
@@ -102,12 +103,12 @@ namespace Labyrinthus.Tests
         public void Map3EscapeDistances()
         {
             var map = Maps.Map3();
-            Assert.That(map.Spawns, Is.EqualTo(new[] { new Int2(11, 13), new Int2(17, 11), new Int2(13, 9) }));
+            Assert.That(map.Spawns, Is.EqualTo(new[] { new Int2(11, 17), new Int2(17, 13), new Int2(9, 7) }));
             AssertEscapeDistances(map, new[]
             {
-                new[] { 123, 147, 99, 71 },
-                new[] { 131, 155, 107, 79 },
-                new[] { 125, 149, 101, 73 }, // en yakın alt, sonra sağ
+                new[] { 23, 23, 39, 35 }, // üst ve sol eşit
+                new[] { 29, 29, 49, 37 },
+                new[] { 31, 23, 43, 23 }, // sol ve alt eşit
             });
         }
 

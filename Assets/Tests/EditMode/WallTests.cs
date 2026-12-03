@@ -9,7 +9,7 @@ namespace Labyrinthus.Tests
     {
         // TestMaps.FourExits: çıkış ön kareleri üst (4,7), sol (1,4), sağ (7,4), alt (4,1); oyuncu (4,4).
         static Sim NewSim(SimConfig config = null, Int2? spawn = null) =>
-            new Sim(TestMaps.FourExits(), config ?? new SimConfig(), spawn ?? TestMaps.FourExitsSpawn);
+            new Sim(TestMaps.FourExits(), config ?? TestMaps.NoWallDistanceRule(), spawn ?? TestMaps.FourExitsSpawn);
 
         static void Advance(Sim sim, float seconds)
         {
@@ -105,7 +105,7 @@ namespace Labyrinthus.Tests
         [TestCase(Difficulty.Hard, 2.8f)]
         public void CooldownFollowsDifficulty(Difficulty difficulty, float expected)
         {
-            var sim = NewSim(SimConfig.ForDifficulty(difficulty));
+            var sim = NewSim(TestMaps.NoWallDistanceRule(SimConfig.ForDifficulty(difficulty)));
             sim.Execute(WizardAction.WallExit0);
             Assert.That(sim.CooldownLeft(WizardAction.WallExit0), Is.EqualTo(expected).Within(1e-5));
 
@@ -199,7 +199,7 @@ namespace Labyrinthus.Tests
                 "#E#",
                 "#.#",
                 "#S#");
-            var sim = new Sim(map, new SimConfig(), new Int2(1, 0));
+            var sim = new Sim(map, TestMaps.NoWallDistanceRule(), new Int2(1, 0));
             Assert.That(sim.Execute(WizardAction.WallExit3), Is.EqualTo(ActionResult.Invalid));
             Assert.That(sim.CooldownLeft(WizardAction.WallExit0), Is.EqualTo(0f));
             Assert.That(sim.Execute(WizardAction.WallExit0), Is.EqualTo(ActionResult.Ok));
@@ -216,6 +216,32 @@ namespace Labyrinthus.Tests
             int v1 = sim.WallsVersion;
             sim.Execute(WizardAction.WallExit1); // cooldown'da, değişmemeli
             Assert.That(sim.WallsVersion, Is.EqualTo(v1));
+        }
+
+        [Test]
+        public void ExitNearThePlayerCannotBeClosed()
+        {
+            // Oyuncu (4,4)'te; dört ön kare de 3 kare uzakta.
+            var sim = NewSim(new SimConfig { WallBlockedNearPlayer = 3 });
+            for (int exit = 0; exit < 4; exit++)
+                Assert.That(sim.Execute((WizardAction)exit), Is.EqualTo(ActionResult.Invalid), "çıkış " + exit);
+            Assert.That(sim.CooldownLeft(WizardAction.WallExit0), Is.EqualTo(0f), "Geçersiz duvar cooldown harcamaz.");
+            Assert.That(sim.WallCount, Is.EqualTo(0));
+
+            var farther = NewSim(new SimConfig { WallBlockedNearPlayer = 2 });
+            Assert.That(farther.Execute(WizardAction.WallExit0), Is.EqualTo(ActionResult.Ok), "3 kare uzaklık, sınır 2: kapatılabilir.");
+            Assert.That(new SimConfig().WallBlockedNearPlayer, Is.EqualTo(5), "Oyundaki değer (deneyle seçildi).");
+        }
+
+        [Test]
+        public void ExitBecomesClosableWhenThePlayerMovesAway()
+        {
+            var sim = NewSim(new SimConfig { WallBlockedNearPlayer = 3 });
+            for (int i = 0; i < 5; i++) sim.Step(sim.Config.StepDt, Direction.Left); // (3,4)
+            Assert.That(sim.PlayerCurrentTile, Is.EqualTo(new Int2(3, 4)));
+
+            Assert.That(sim.Execute(WizardAction.WallExit1), Is.EqualTo(ActionResult.Invalid), "Sol ön kare (1,4) 2 kare uzakta.");
+            Assert.That(sim.Execute(WizardAction.WallExit0), Is.EqualTo(ActionResult.Ok), "Üst ön kare (4,7) artık 4 kare uzakta.");
         }
 
         [Test]

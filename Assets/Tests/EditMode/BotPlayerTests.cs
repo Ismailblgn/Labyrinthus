@@ -26,7 +26,7 @@ namespace Labyrinthus.Tests
         static readonly Int2 TwoRoutesSpawn = new Int2(4, 1);
 
         static Sim FourExitsSim(int seed = 1) =>
-            new Sim(TestMaps.FourExits(), new SimConfig(), TestMaps.FourExitsSpawn, new Random(seed));
+            new Sim(TestMaps.FourExits(), TestMaps.NoWallDistanceRule(), TestMaps.FourExitsSpawn, new Random(seed));
 
         static void Hold(Sim sim, Direction dir, int steps)
         {

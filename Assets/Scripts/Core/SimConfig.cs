@@ -31,6 +31,14 @@ namespace Labyrinthus.Core
         public float WallCooldown = 4f;
         public int MaxWalls = 3;
 
+        /// <summary>
+        /// Oyuncu bir çıkışın ön karesine bu kadar kareden (yol mesafesi) yakınsa o çıkışa duvar konamaz (Invalid).
+        /// Yoksa büyücü oyuncunun yöneldiği kapıyı her seferinde son anda kapatabiliyordu. 0: sadece eski kural
+        /// (oyuncunun durduğu ya da girmekte olduğu kare). 5: deneyde (3000 tur, 0/3/5/7) oyundaki gibi oynarken büyücü
+        /// bota karşı ~%60 kazandı; 7 öğrenmeyi yavaşlattı.
+        /// </summary>
+        public int WallBlockedNearPlayer = 5;
+
         // Büyücü: diken
         public float SpikeCooldown = 3f;
         public float SpikeWarningTime = 1f;

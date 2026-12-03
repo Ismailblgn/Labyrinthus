@@ -28,6 +28,9 @@ namespace Labyrinthus.Core
         public float[] CooldownMultipliers = { 0.7f, 1f, 1.5f };
         public BotSettings Bot;   // null: varsayılan bot
 
+        /// <summary>Turların temel ayarları; her turda kopyalanıp cooldown çarpanı rastgele seçiliyor.</summary>
+        public SimConfig Sim = new SimConfig();
+
         /// <summary>
         /// Ön eğitimde deneyim belleği 100.000 (oyundaki Çırak 10.000). 10.000'lik bellek uzun turlarda sadece son ~70 turu
         /// tutuyor ve büyücü zirveden sonra öğrendiğini unutuyordu (3000 turluk deney: son model %20 → %81).
@@ -104,7 +107,8 @@ namespace Labyrinthus.Core
         {
             var map = maps[rng.Next(maps.Count)];
             float multiplier = settings.CooldownMultipliers[rng.Next(settings.CooldownMultipliers.Length)];
-            var config = new SimConfig { CooldownMultiplier = multiplier };
+            var config = (settings.Sim ?? new SimConfig()).Clone();
+            config.CooldownMultiplier = multiplier;
 
             var sim = new Sim(map, config, rng);
             var bot = new BotPlayer(sim, rng, settings.Bot);
@@ -164,7 +168,7 @@ namespace Labyrinthus.Core
         /// <summary>Doğrulama sınavı yapar; şimdiye kadarkinden iyiyse modeli en iyi olarak saklar.</summary>
         public ValidationResult Validate()
         {
-            var result = Evaluate(Agent, maps, settings.ValidationBotSeeds, settings.Bot);
+            var result = Evaluate(Agent, maps, settings.ValidationBotSeeds, settings.Bot, settings.Sim);
             result.Episode = history.Count;
             validations.Add(result);
 
@@ -181,7 +185,8 @@ namespace Labyrinthus.Core
         /// Sabit sınav: her harita × başlangıç noktası × cooldown çarpanı (0,7 / 1 / 1,5) × bot seed'i için bir tur.
         /// Büyücü epsilon 0 ile oynuyor ve öğrenmiyor; aynı ajan ve aynı seed'lerle aynı sonuç.
         /// </summary>
-        public static ValidationResult Evaluate(DqnAgent agent, IReadOnlyList<MapData> maps, int[] botSeeds, BotSettings bot = null)
+        public static ValidationResult Evaluate(DqnAgent agent, IReadOnlyList<MapData> maps, int[] botSeeds, BotSettings bot = null,
+            SimConfig baseConfig = null)
         {
             if (agent == null) throw new ArgumentNullException(nameof(agent));
             if (botSeeds == null || botSeeds.Length == 0) throw new ArgumentException("En az bir bot seed'i gerekli.", nameof(botSeeds));
@@ -193,7 +198,8 @@ namespace Labyrinthus.Core
                     foreach (float multiplier in ValidationMultipliers)
                         foreach (int seed in botSeeds)
                         {
-                            var config = new SimConfig { CooldownMultiplier = multiplier };
+                            var config = (baseConfig ?? new SimConfig()).Clone();
+                            config.CooldownMultiplier = multiplier;
                             var sim = new Sim(map, config, spawn, new Random(seed * 7919 + map.Id));
                             var player = new BotPlayer(sim, new Random(seed), bot);
                             var brain = new WizardBrain(sim, agent, false, 0f);
