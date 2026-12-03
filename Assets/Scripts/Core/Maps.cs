@@ -43,7 +43,42 @@ namespace Labyrinthus.Core
 
         public static MapData Map1() => MapData.Parse(0, "Harita 1", Map1Rows);
 
+        /// <summary>
+        /// Harita 2: seed 57, %5 döngü. Çıkış konumları Harita 1 ile aynı.
+        /// Başlangıç noktalarından en kısa kaçış 67–79 kare; üç noktada da en yakın çıkış üst, ikinci en yakın sol (12 kare fark).
+        /// </summary>
+        public static readonly string[] Map2Rows =
+        {
+            "###########E#############",
+            "#...........#...........#",
+            "#.#######.###.#######.###",
+            "#.#.....#.#.........#...#",
+            "#.#.#.#.#.#############.#",
+            "#.#.#...#.............#.#",
+            "#.#.#.#####.#########.#.#",
+            "#...#.....#.#..S..#...#.#",
+            "#.###.###.#.#.###.#.###.#",
+            "#...#.#...#.#.#...#...#.#",
+            "###.#.#.###.#.#.#####.#.#",
+            "E.#...#.....#.#.#...#...#",
+            "#.#.#####.###.#.#.#.#.###",
+            "#.#.#...#.#S....#.#...#.E",
+            "#.#.#.#.#.#####.#.#####.#",
+            "#...#.#.#.....#S#.#...#.#",
+            "#.###.#.#.#####.#.#.#.#.#",
+            "#.#...#...#.....#.#.#...#",
+            "#.#.#.#####.#####.#.###.#",
+            "#.#.#.#...#...#.#...#...#",
+            "#.#.#.#.#.###.#.#####.###",
+            "#.#.....#.#...#.....#.#.#",
+            "#.#######.#.###.#.###.#.#",
+            "#.......#...#...#.......#",
+            "#############E###########",
+        };
+
+        public static MapData Map2() => MapData.Parse(1, "Harita 2", Map2Rows);
+
         /// <summary>Oyunda kullanılan bütün haritalar. Harita kimliği (Id) listedeki sırayla aynı.</summary>
-        public static IReadOnlyList<MapData> All() => new[] { Map1() };
+        public static IReadOnlyList<MapData> All() => new[] { Map1(), Map2() };
     }
 }
