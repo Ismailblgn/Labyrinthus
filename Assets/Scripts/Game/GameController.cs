@@ -45,6 +45,19 @@ namespace Labyrinthus.Game
 
         public Sim Sim { get; private set; }
 
+        /// <summary>
+        /// Editor'de "Reload Domain" kapalı; statik seçim bir önceki Play'den kalmasın diye her Play başında sıfırlanıyor.
+        /// </summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetSessionOnPlay() => GameSession.Clear();
+
+        void Awake()
+        {
+            // Ana menüdeki seçim WizardAI.Start'tan önce yazılmalı, çünkü model Start'ta yükleniyor.
+            var ai = GetComponent<WizardAI>();
+            if (ai != null) ai.Mode = GameSession.ModeOr(ai.Mode);
+        }
+
         void Start()
         {
             rng = seed == 0 ? new System.Random() : new System.Random(seed);
