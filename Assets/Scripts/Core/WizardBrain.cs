@@ -101,6 +101,11 @@ namespace Labyrinthus.Core
         /// <summary>Bu turda deneyimlere yazılan ödüllerin toplamı.</summary>
         public float EpisodeReward { get; private set; }
 
+        readonly int[] actionCounts = new int[WizardActions.Count];
+
+        /// <summary>Bu turda aksiyonun kaç kez seçildiği (sonucu ne olursa olsun; ön eğitim log'u için).</summary>
+        public int ActionCount(WizardAction action) => actionCounts[(int)action];
+
         /// <summary>Testler için: aksiyonu ağ yerine bu seçer. Oyunda kullanılmıyor.</summary>
         internal Func<float[], int> PolicyOverride;
 
@@ -138,6 +143,7 @@ namespace Labyrinthus.Core
             lastDecisionTime = sim.ElapsedTime;
             hasDecision = true;
             Decisions++;
+            actionCounts[action]++;
             Swap();
         }
 
