@@ -102,9 +102,11 @@ namespace Labyrinthus.Tests
         }
 
         [Test]
-        public void TargetIsRewardWhenDoneElseBootstrapsFromTheTargetNetwork()
+        public void ClassicTargetIsRewardWhenDoneElseMaxOfTheTargetNetwork()
         {
-            var agent = new DqnAgent(SmallShape, new Random(1), Small());
+            var settings = Small();
+            settings.DoubleDqn = false;
+            var agent = new DqnAgent(SmallShape, new Random(1), settings);
             var next = new[] { 0.2f, 0.4f, 0.6f, 0.8f };
 
             Assert.That(agent.TargetFor(-5f, next, true), Is.EqualTo(-5f));
@@ -112,6 +114,27 @@ namespace Labyrinthus.Tests
             float maxQ = float.MinValue;
             foreach (float q in agent.Target.Predict(next)) maxQ = Math.Max(maxQ, q);
             Assert.That(agent.TargetFor(1f, next, false), Is.EqualTo(1f + 0.975f * maxQ).Within(1e-6));
+        }
+
+        [Test]
+        public void DoubleDqnPicksTheActionWithTheOnlineNetworkAndValuesItWithTheTarget()
+        {
+            var settings = Small(warmUp: 4, batch: 4, targetInterval: 1000);
+            settings.DoubleDqn = true;
+            var agent = new DqnAgent(SmallShape, new Random(1), settings);
+            var rng = new Random(2);
+            for (int i = 0; i < 30; i++) ObserveRandom(agent, rng); // online eğitildi, hedef ağ hâlâ başlangıçtaki
+
+            var next = new[] { 0.2f, 0.4f, 0.6f, 0.8f };
+            var online = agent.Online.Predict(next);
+            var target = agent.Target.Predict(next);
+            int chosen = 0;
+            for (int a = 1; a < online.Length; a++) if (online[a] > online[chosen]) chosen = a;
+
+            Assert.That(agent.Online.Parameters, Is.Not.EqualTo(agent.Target.Parameters));
+            Assert.That(agent.TargetFor(1f, next, false), Is.EqualTo(1f + 0.975f * target[chosen]).Within(1e-6));
+            Assert.That(agent.TargetFor(-5f, next, true), Is.EqualTo(-5f), "Tur bitince yine sadece ödül.");
+            Assert.That(new DqnSettings().DoubleDqn, Is.True, "Varsayılan: Double DQN.");
         }
 
         [Test]

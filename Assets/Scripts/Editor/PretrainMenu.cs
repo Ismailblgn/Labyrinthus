@@ -16,6 +16,8 @@ namespace Labyrinthus.Editor
     ///   Assets/Resources/pretrained.json  ("Usta Büyücü")
     ///   Training/pretrain_log.csv
     ///   Training/learning_curve.svg
+    ///   Training/validation_log.csv
+    /// Kaydedilen model son model değil, doğrulama sınavında en iyi sonucu alan model (Pretrainer.BestModel).
     /// Menü: Labyrinthus → Ön Eğitim (ilerleme çubuğu + iptal; iptal edilirse hiçbir dosya yazılmaz).
     /// Komut satırı (Unity kapalıyken):
     ///   Unity.exe -batchmode -nographics -projectPath . -executeMethod Labyrinthus.Editor.PretrainMenu.RunFromCommandLine
@@ -26,6 +28,7 @@ namespace Labyrinthus.Editor
         public const string ModelPath = "Assets/Resources/pretrained.json";
         public const string LogPath = "Training/pretrain_log.csv";
         public const string CurvePath = "Training/learning_curve.svg";
+        public const string ValidationPath = "Training/validation_log.csv";
         public const int DefaultEpisodes = 1000;
 
         static readonly Encoding Utf8NoBom = new UTF8Encoding(false);
@@ -72,7 +75,7 @@ namespace Labyrinthus.Editor
 
             Save(trainer, settings);
             Debug.Log("Labyrinthus: ön eğitim bitti (" + watch.Elapsed.TotalSeconds.ToString("0", CultureInfo.InvariantCulture) + " sn). " +
-                      Pretrainer.Summary(trainer.History));
+                      trainer.Report());
         }
 
         /// <summary>-executeMethod ile. Argümanlar: -episodes N (varsayılan 1000), -seed S (varsayılan 12345).</summary>
@@ -93,12 +96,12 @@ namespace Labyrinthus.Editor
                 {
                     if (stats.Episode % 100 == 0)
                         Debug.Log(string.Format(CultureInfo.InvariantCulture, "Labyrinthus ön eğitim: {0}/{1} tur, {2:0} sn, {3}",
-                            stats.Episode, episodes, watch.Elapsed.TotalSeconds, Pretrainer.Summary(trainer.History)));
+                            stats.Episode, episodes, watch.Elapsed.TotalSeconds, trainer.Report()));
                     return true;
                 });
 
                 Save(trainer, settings);
-                Debug.Log("Labyrinthus: ön eğitim bitti. " + Pretrainer.Summary(trainer.History));
+                Debug.Log("Labyrinthus: ön eğitim bitti. " + trainer.Report());
                 EditorApplication.Exit(0);
             }
             catch (Exception e)
@@ -110,11 +113,12 @@ namespace Labyrinthus.Editor
 
         static void Save(Pretrainer trainer, PretrainSettings settings)
         {
-            WriteText(ModelPath, ModelJson.ToJson(trainer.Agent.ToSaveData()));
+            WriteText(ModelPath, ModelJson.ToJson(trainer.BestModel));
             WriteText(LogPath, PretrainLog.Build(trainer.History));
-            WriteText(CurvePath, LearningCurveSvg.Build(trainer.History));
+            WriteText(CurvePath, LearningCurveSvg.Build(trainer.History, trainer.Validations));
+            WriteText(ValidationPath, PretrainLog.BuildValidation(trainer.Validations));
             AssetDatabase.Refresh();
-            Debug.Log("Labyrinthus: yazıldı → " + ModelPath + ", " + LogPath + ", " + CurvePath +
+            Debug.Log("Labyrinthus: yazıldı → " + ModelPath + ", " + LogPath + ", " + CurvePath + ", " + ValidationPath +
                       " (seed " + settings.Seed.ToString(CultureInfo.InvariantCulture) + ")");
         }
 
