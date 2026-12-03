@@ -73,6 +73,63 @@ namespace Labyrinthus.Tests
         }
 
         [Test]
+        public void EveryMapHasTheSameExitPositions()
+        {
+            // Büyücünün "Duvar 1–4" aksiyonları çıkışların sırasıyla eşleşiyor; her haritada aynı yerde olmalılar.
+            var expected = Maps.Map1();
+            foreach (var map in Maps.All())
+            {
+                Assert.That(map.Exits, Is.EqualTo(expected.Exits), map.Name);
+                Assert.That(map.ExitFronts, Is.EqualTo(expected.ExitFronts), map.Name);
+                Assert.That(map.Spawns.Count, Is.EqualTo(3), map.Name);
+            }
+        }
+
+        [Test]
+        public void Map2EscapeDistances()
+        {
+            var map = Maps.Map2();
+            Assert.That(map.Spawns, Is.EqualTo(new[] { new Int2(15, 17), new Int2(11, 11), new Int2(15, 9) }));
+            AssertEscapeDistances(map, new[]
+            {
+                new[] { 79, 91, 123, 139 },
+                new[] { 73, 85, 117, 133 },
+                new[] { 67, 79, 111, 127 }, // en yakın üst, sonra sol
+            });
+        }
+
+        [Test]
+        public void Map3EscapeDistances()
+        {
+            var map = Maps.Map3();
+            Assert.That(map.Spawns, Is.EqualTo(new[] { new Int2(11, 13), new Int2(17, 11), new Int2(13, 9) }));
+            AssertEscapeDistances(map, new[]
+            {
+                new[] { 123, 147, 99, 71 },
+                new[] { 131, 155, 107, 79 },
+                new[] { 125, 149, 101, 73 }, // en yakın alt, sonra sağ
+            });
+        }
+
+        [Test]
+        public void ThereAreAsManyMapsAsTheModelExpects()
+        {
+            // Modelin girdisinde harita kimliği one-hot (ObservationBuilder.MapCount); harita sayısı onunla aynı olmalı.
+            Assert.That(Maps.All().Count, Is.EqualTo(ObservationBuilder.MapCount));
+        }
+
+        static void AssertEscapeDistances(MapData map, int[][] expected)
+        {
+            var field = new DistanceField(map.Width, map.Height);
+            for (int s = 0; s < map.Spawns.Count; s++)
+            {
+                field.Compute(map.Spawns[s], map.IsWall);
+                for (int e = 0; e < map.Exits.Count; e++)
+                    Assert.That(field[map.Exits[e]], Is.EqualTo(expected[s][e]), map.Name + " spawn " + map.Spawns[s] + ", çıkış " + e);
+            }
+        }
+
+        [Test]
         public void SimStartsOnMap1()
         {
             var map = Maps.Map1();
