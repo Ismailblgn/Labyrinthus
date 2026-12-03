@@ -1,6 +1,7 @@
 using Labyrinthus.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 
 namespace Labyrinthus.Game
 {
@@ -45,6 +46,23 @@ namespace Labyrinthus.Game
 
         public Sim Sim { get; private set; }
 
+        public const string MainMenuSceneName = "MainMenu";
+
+        /// <summary>
+        /// Duraklatıldı mı (ESC ya da P). Duraklatılınca Sim adım atmıyor; büyücü de karar vermiyor,
+        /// dolayısıyla Çırak'ın eğitimi de duruyor (WizardAI kararlarını Stepped olayından veriyor).
+        /// </summary>
+        public bool IsPaused { get; private set; }
+
+        public void SetPaused(bool paused)
+        {
+            IsPaused = paused;
+            input.Clear(); // duraklatırken basılı kalan tuşlar devam edince yürümesin
+            accumulator = 0f;
+        }
+
+        public void QuitToMainMenu() => SceneManager.LoadScene(MainMenuSceneName);
+
         /// <summary>
         /// Editor'de "Reload Domain" kapalı; statik seçim bir önceki Play'den kalmasın diye her Play başında sıfırlanıyor.
         /// </summary>
@@ -68,6 +86,7 @@ namespace Labyrinthus.Game
             effects = new EffectsView(transform);
             if (GetComponent<HudView>() == null) gameObject.AddComponent<HudView>();
             if (GetComponent<RoundEndView>() == null) gameObject.AddComponent<RoundEndView>();
+            if (GetComponent<PauseMenuView>() == null) gameObject.AddComponent<PauseMenuView>();
             if (debugKeysEnabled && GetComponent<DebugPanel>() == null) gameObject.AddComponent<DebugPanel>();
             StartRound();
         }
@@ -92,13 +111,18 @@ namespace Labyrinthus.Game
 
         void Update()
         {
-            input.Poll();
             if (Sim == null) return;
+
+            var keyboard = Keyboard.current;
+            if (keyboard != null && (keyboard.escapeKey.wasPressedThisFrame || keyboard.pKey.wasPressedThisFrame))
+                SetPaused(!IsPaused);
+            if (IsPaused) return;
+
+            input.Poll();
 
             // Tur bitince R ile yeni tur (harita ve başlangıç noktası yeniden seçilir).
             if (Sim.IsOver)
             {
-                var keyboard = Keyboard.current;
                 if (keyboard != null && keyboard.rKey.wasPressedThisFrame) StartRound();
                 player.SetBlinking(false, Time.time);
                 return;
