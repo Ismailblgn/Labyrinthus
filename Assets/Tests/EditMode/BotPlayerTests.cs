@@ -220,6 +220,30 @@ namespace Labyrinthus.Tests
         }
 
         [Test]
+        public void ReverseNearASpikeConfusesMore()
+        {
+            int ConfusedFirstSteps(bool spike)
+            {
+                int confused = 0;
+                for (int seed = 0; seed < 200; seed++)
+                {
+                    var sim = FourExitsSim(seed);
+                    var bot = new BotPlayer(sim, new Random(seed), new BotSettings { DetourChance = 0 });
+                    if (spike) Assert.That(sim.Execute(WizardAction.Spike), Is.EqualTo(ActionResult.Ok));
+                    Assert.That(sim.Execute(WizardAction.ReverseControls), Is.EqualTo(ActionResult.Ok));
+                    var front = sim.Map.ExitFronts[bot.TargetExit];
+                    var towardTarget = DirectionExtensions.FromDelta(new Int2(Math.Sign(front.X - 4), Math.Sign(front.Y - 4)));
+                    if (bot.Act(out _) == towardTarget) confused++; // telafi etmedi: ters tuşla yanlış yöne gidecek
+                }
+                return confused;
+            }
+
+            int calm = ConfusedFirstSteps(false), panic = ConfusedFirstSteps(true);
+            Assert.That(calm, Is.InRange(70, 130), "~%50");
+            Assert.That(panic, Is.InRange(140, 185), "Dikenin yanında ~%80");
+        }
+
+        [Test]
         public void DetourAtAJunctionNeverTakesTheBestTile()
         {
             // Ortadaki (4,4) 4 yollu kavşak; sapma olasılığı 1 iken ilk adım hedefe giden yön olmamalı.

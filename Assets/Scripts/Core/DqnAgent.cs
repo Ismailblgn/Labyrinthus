@@ -31,7 +31,7 @@ namespace Labyrinthus.Core
     /// </summary>
     public sealed class DqnAgent
     {
-        public static readonly int[] DefaultLayerSizes = { 35, 64, 64, WizardActions.Count };
+        public static readonly int[] DefaultLayerSizes = { ObservationBuilder.Size, 64, 64, WizardActions.Count };
 
         readonly Random rng;
         readonly NeuralNet online;

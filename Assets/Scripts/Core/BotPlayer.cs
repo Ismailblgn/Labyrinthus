@@ -13,6 +13,8 @@ namespace Labyrinthus.Core
         public int DetourMaxTiles = 5;
         public int ReverseConfusedTiles = 3;  // ters tuş başladıktan sonra şaşırabileceği kare sayısı
         public double ReverseConfusedChance = 0.5;
+        public double ReverseConfusedNearSpikeChance = 0.8; // 2 kare içinde diken varken (panik)
+        public int ReverseSpikePanicRange = 2;
         public float SwordRange = 1.1f;       // küre bu kadar yakınsa kılıç
 
         // İnsan gibi hata: kusursuz savunan botla model diken ve küreyi işe yaramaz sanıyordu.
@@ -29,7 +31,8 @@ namespace Labyrinthus.Core
     /// - Sim yönü kare merkezinde okuduğu için karar, hareket hâlindeyken varılacak kare (MoveTo) için veriliyor.
     /// - Hedef: tur başında rastgele açık çıkış; kapanırsa başka bir açık çıkış (model tek çıkışı kapatmayı ezberlemesin).
     /// - Kavşakta %10 olasılıkla 2–5 kare yanlış yola sapma (geldiği yöne dönmeden).
-    /// - Ters tuş: başladıktan sonraki ilk 3 karede %50 olasılıkla telafi etmiyor, sonra yönü ters gönderiyor.
+    /// - Ters tuş: başladıktan sonraki ilk 3 karede %50 olasılıkla (2 kare içinde diken varsa %80, panik) telafi etmiyor,
+    ///   sonra yönü ters gönderiyor.
     /// - Küre 1,1 karenin içine girince kılıç; ama her kürede %50 olasılıkla hiç tepki vermiyor.
     /// - Her dikenin uyarısını %30 olasılıkla görmüyor (o diken yol maliyetine girmiyor).
     /// </summary>
@@ -149,7 +152,10 @@ namespace Labyrinthus.Core
                 if (confusedLeft > 0)
                 {
                     confusedLeft--;
-                    compensate = rng.NextDouble() >= settings.ReverseConfusedChance;
+                    double chance = SpikeNear(sim.PlayerCurrentTile, settings.ReverseSpikePanicRange)
+                        ? settings.ReverseConfusedNearSpikeChance
+                        : settings.ReverseConfusedChance;
+                    compensate = rng.NextDouble() >= chance;
                 }
                 reverseChoiceMade = true;
             }
@@ -281,6 +287,14 @@ namespace Labyrinthus.Core
         {
             for (int i = 0; i < knownSpikes.Count; i++) if (knownSpikes[i].spike == s) return i;
             return -1;
+        }
+
+        /// <summary>Kareye (Manhattan) <paramref name="range"/> içinde diken var mı (görülsün görülmesin).</summary>
+        bool SpikeNear(Int2 tile, int range)
+        {
+            foreach (var s in sim.Spikes)
+                if (Math.Abs(s.Tile.X - tile.X) + Math.Abs(s.Tile.Y - tile.Y) <= range) return true;
+            return false;
         }
 
         bool NoticedSpikeAt(Int2 tile)

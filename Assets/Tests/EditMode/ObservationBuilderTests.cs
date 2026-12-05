@@ -44,7 +44,7 @@ namespace Labyrinthus.Tests
             var sim = NewSim();
             var o = Build(new ObservationBuilder(sim.Map), sim);
 
-            Assert.That(o.Length, Is.EqualTo(35));
+            Assert.That(o.Length, Is.EqualTo(37));
             Assert.That(Slice(o, ObservationBuilder.PositionIndex, 2), Is.EqualTo(new[] { 0.5f, 0.5f }));
             Assert.That(Slice(o, ObservationBuilder.DirectionIndex, 4), Is.EqualTo(new float[4]), "Hiç hareket yok.");
             Assert.That(Slice(o, ObservationBuilder.MapIndex, 3), Is.EqualTo(new[] { 1f, 0f, 0f }));
@@ -144,6 +144,31 @@ namespace Labyrinthus.Tests
         }
 
         [Test]
+        public void NearestSpikeDistanceAndPhase()
+        {
+            var sim = NewSim();
+            var builder = new ObservationBuilder(sim.Map);
+            var o = Build(builder, sim);
+            Assert.That(Slice(o, ObservationBuilder.SpikeIndex, 2), Is.EqualTo(new[] { 0f, 0f }), "Diken yok.");
+
+            Assert.That(sim.Execute(WizardAction.Spike), Is.EqualTo(ActionResult.Ok)); // oyuncunun karesine (4,4)
+            o = Build(builder, sim);
+            Assert.That(o[ObservationBuilder.SpikeIndex], Is.EqualTo(1f), "Üstünde.");
+            Assert.That(o[ObservationBuilder.SpikeIndex + 1], Is.EqualTo(0.2f).Within(1e-5), "Uyarı yeni başladı.");
+
+            Hold(sim, Direction.None, 10); // uyarının yarısı
+            o = Build(builder, sim);
+            Assert.That(o[ObservationBuilder.SpikeIndex + 1], Is.EqualTo(0.5f).Within(1e-4));
+
+            Hold(sim, Direction.Up, 10); // 2 kare
+            Hold(sim, Direction.None, 5); // diken açıldı
+            Assert.That(sim.PlayerCurrentTile, Is.EqualTo(new Int2(4, 6)));
+            o = Build(builder, sim);
+            Assert.That(o[ObservationBuilder.SpikeIndex], Is.EqualTo(0.5f), "1 − 2/4");
+            Assert.That(o[ObservationBuilder.SpikeIndex + 1], Is.EqualTo(1f), "Açık.");
+        }
+
+        [Test]
         public void MapIdIsOneHot()
         {
             var map = MapData.Parse(2, "t", TestMaps.FourExitsRows);
@@ -200,8 +225,8 @@ namespace Labyrinthus.Tests
         {
             var sim = NewSim();
             var builder = new ObservationBuilder(Maps.Map1());
-            Assert.Throws<ArgumentException>(() => builder.Build(sim, new float[35]), "Başka harita");
-            Assert.Throws<ArgumentException>(() => new ObservationBuilder(sim.Map).Build(sim, new float[34]));
+            Assert.Throws<ArgumentException>(() => builder.Build(sim, new float[ObservationBuilder.Size]), "Başka harita");
+            Assert.Throws<ArgumentException>(() => new ObservationBuilder(sim.Map).Build(sim, new float[ObservationBuilder.Size - 1]));
             Assert.Throws<ArgumentNullException>(() => new ObservationBuilder(null));
         }
     }

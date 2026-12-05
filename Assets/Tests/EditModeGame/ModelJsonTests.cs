@@ -18,9 +18,9 @@ namespace Labyrinthus.Tests
             var rng = new Random(2);
             for (int i = 0; i < 40; i++)
             {
-                var s = new float[35];
-                var s2 = new float[35];
-                for (int k = 0; k < 35; k++) { s[k] = (float)rng.NextDouble(); s2[k] = (float)rng.NextDouble(); }
+                var s = new float[ObservationBuilder.Size];
+                var s2 = new float[ObservationBuilder.Size];
+                for (int k = 0; k < ObservationBuilder.Size; k++) { s[k] = (float)rng.NextDouble(); s2[k] = (float)rng.NextDouble(); }
                 agent.Observe(s, rng.Next(8), (float)rng.NextDouble(), s2, i % 10 == 9);
             }
             agent.EndEpisode();
@@ -52,11 +52,11 @@ namespace Labyrinthus.Tests
             // pretrained.json ön eğitimden (Editor menüsü ya da .NET'te aynı Pretrainer) geliyor; Unity'de okunabilmeli.
             var data = ModelJson.FromJsonOrNull(ModelStorage.LoadPretrainedOrNull());
             Assert.That(data, Is.Not.Null);
-            Assert.That(data.layerSizes, Is.EqualTo(new[] { 35, 64, 64, 8 }));
+            Assert.That(data.layerSizes, Is.EqualTo(new[] { ObservationBuilder.Size, 64, 64, 8 }));
 
             var agent = new DqnAgent(new Random(1));
             agent.Load(data);
-            Assert.That(data.parameters.Length, Is.EqualTo(35 * 64 + 64 + 64 * 64 + 64 + 64 * 8 + 8));
+            Assert.That(data.parameters.Length, Is.EqualTo(ObservationBuilder.Size * 64 + 64 + 64 * 64 + 64 + 64 * 8 + 8));
             foreach (float p in data.parameters) Assert.That(float.IsNaN(p) || float.IsInfinity(p), Is.False);
         }
 

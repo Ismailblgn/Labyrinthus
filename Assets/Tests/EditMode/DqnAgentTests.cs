@@ -34,7 +34,7 @@ namespace Labyrinthus.Tests
         public void DefaultAgentMatchesTheGame()
         {
             var agent = new DqnAgent(new Random(1));
-            Assert.That(agent.StateSize, Is.EqualTo(35));
+            Assert.That(agent.StateSize, Is.EqualTo(ObservationBuilder.Size));
             Assert.That(agent.ActionCount, Is.EqualTo(WizardActions.Count));
             Assert.That(agent.Settings.Gamma, Is.EqualTo(0.975f));
             Assert.That(agent.Buffer.Capacity, Is.EqualTo(10000));
@@ -270,7 +270,7 @@ namespace Labyrinthus.Tests
             var rng = new Random(8);
             var agent = new DqnAgent(new Random(1), new DqnSettings { WarmUp = 64, TargetUpdateInterval = 50 });
             for (int i = 0; i < 300; i++)
-                agent.Observe(RandomState(rng, 35), rng.Next(8), (float)rng.NextDouble() * 10 - 5, RandomState(rng, 35), rng.Next(10) == 0);
+                agent.Observe(RandomState(rng, ObservationBuilder.Size), rng.Next(8), (float)rng.NextDouble() * 10 - 5, RandomState(rng, ObservationBuilder.Size), rng.Next(10) == 0);
 
             Assert.That(agent.TrainSteps, Is.EqualTo(300 - 64 + 1));
             foreach (float p in agent.Online.Parameters) Assert.That(float.IsNaN(p) || float.IsInfinity(p), Is.False);
