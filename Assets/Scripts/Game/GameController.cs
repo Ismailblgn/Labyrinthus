@@ -110,6 +110,7 @@ namespace Labyrinthus.Game
             previousPosition = currentPosition = PlayerPosition();
             player.SetPosition(currentPosition);
             wizard.Clear();
+            wizard.Attach(Sim);
             effects.Attach(Sim);
             sounds.Attach(Sim);
             roundEndSoundPlayed = false;
