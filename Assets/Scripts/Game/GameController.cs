@@ -110,6 +110,7 @@ namespace Labyrinthus.Game
             previousPosition = currentPosition = PlayerPosition();
             player.SetPosition(currentPosition);
             wizard.Clear();
+            wizard.Attach(Sim);
             effects.Attach(Sim);
             sounds.Attach(Sim);
             roundEndSoundPlayed = false;
@@ -154,9 +155,10 @@ namespace Labyrinthus.Game
 
             var shownPosition = Vector2.Lerp(previousPosition, currentPosition, accumulator / dt);
             player.SetPosition(shownPosition);
+            player.Animate(Sim.LastMoveDirection, Sim.IsMoving, Time.deltaTime);
             player.SetBlinking(Sim.IsInvulnerable, Time.time);
             wizard.Sync(Sim, shownPosition);
-            effects.Tick(Time.deltaTime, shownPosition);
+            effects.Tick(Time.deltaTime, shownPosition, Sim.LastMoveDirection);
         }
 
         /// <summary>Yapay zekâ varsa onun zorluğu (ana menüden gelecek), yoksa Orta.</summary>

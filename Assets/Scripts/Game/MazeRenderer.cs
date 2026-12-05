@@ -5,7 +5,7 @@ namespace Labyrinthus.Game
 {
     /// <summary>
     /// Haritayı kare kare çizer. Kare (x, y) dünyada (x, y) konumunda, 1x1 birim.
-    /// Şimdilik düz renkler; pixel art Gün 4'te bu sınıfın yerine geçecek.
+    /// Zemin ve duvarlar 3'er varyasyonlu pixel art; çıkışlar zeminin üstünde altın kapı. Sprite yoksa düz renkler.
     /// </summary>
     public sealed class MazeRenderer
     {
@@ -15,6 +15,7 @@ namespace Labyrinthus.Game
         public static readonly Color ExitColor = new Color32(0xE8, 0xB8, 0x3A, 0xFF);
 
         const int SortingOrder = 0;
+        const int DoorSortingOrder = 1;
 
         readonly Transform root;
 
@@ -32,8 +33,15 @@ namespace Labyrinthus.Game
                 for (int x = 0; x < map.Width; x++)
                 {
                     var p = new Int2(x, y);
-                    var tile = SpriteFactory.CreateSquare("Tile " + x + "," + y, root, ColorOf(map, p), SortingOrder);
+                    string sprite = (map.IsWall(p) ? "wall_" : "floor_") + Art.Variant(x, y, 3);
+                    var tile = Art.Create("Tile " + x + "," + y, sprite, root, SortingOrder, ColorOf(map, p));
                     tile.transform.localPosition = new Vector3(x, y, 0f);
+
+                    if (map.IsExit(p))
+                    {
+                        var door = Art.Create("Door " + x + "," + y, "exit_door", root, DoorSortingOrder, ExitColor);
+                        door.transform.localPosition = new Vector3(x, y, 0f);
+                    }
                 }
         }
 

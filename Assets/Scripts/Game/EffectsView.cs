@@ -7,7 +7,7 @@ namespace Labyrinthus.Game
     /// <summary>
     /// Kısa süreli görsel efektler: kılıç savurunca oyuncunun etrafında parlama, küre patlayınca patlama.
     /// Sim'in olaylarını (Events) dinler; Sim'e hiçbir şey yazmaz.
-    /// Şimdilik solan düz kareler; animasyonlu sprite'lar Gün 4'te gelecek.
+    /// Kılıç: 3 karelik savuruş animasyonu (baktığı yöne döndürülmüş). Patlama: büyüyüp solan buz küresi.
     /// </summary>
     public sealed class EffectsView
     {
@@ -23,6 +23,8 @@ namespace Labyrinthus.Game
         const float BurstDuration = 0.3f;
         const float BurstStartSize = 0.6f;
         const float BurstEndSize = 1.8f;
+        const float SlashFrameSeconds = 0.05f;
+        const float SlashScale = 2f; // kılıç menzili 1,25 kare: yay oyuncunun çevresini kaplasın
 
         sealed class Flash
         {
@@ -37,11 +39,20 @@ namespace Labyrinthus.Game
 
         readonly Transform root;
         readonly List<Flash> flashes = new List<Flash>();
+        readonly Sprite[] slashFrames;
+        readonly Sprite burstSprite;
+        readonly SpriteRenderer slash;
+        float slashAge = -1f;
 
         public EffectsView(Transform parent)
         {
             root = new GameObject("Effects").transform;
             root.SetParent(parent, false);
+
+            slashFrames = new[] { Art.Get("slash_0"), Art.Get("slash_1"), Art.Get("slash_2") };
+            burstSprite = Art.Get("orb_1");
+            slash = SpriteFactory.CreateSquare("Slash", root, Color.white, SortingOrder);
+            slash.gameObject.SetActive(false);
         }
 
         /// <summary>Yeni turun Sim'ini dinlemeye başlar (eski Sim zaten atılıyor).</summary>
@@ -56,7 +67,8 @@ namespace Labyrinthus.Game
             switch (e.Type)
             {
                 case SimEventType.SwordSwing:
-                    Start(SwordColor, Vector2.zero, SwordDuration, SwordStartSize, SwordEndSize, followsPlayer: true);
+                    if (slashFrames[0] != null) slashAge = 0f;
+                    else Start(SwordColor, Vector2.zero, SwordDuration, SwordStartSize, SwordEndSize, followsPlayer: true);
                     break;
                 case SimEventType.OrbExploded:
                     var reason = (OrbEndReason)e.Value;
@@ -69,8 +81,10 @@ namespace Labyrinthus.Game
         }
 
         /// <summary>Her karede: efektleri büyütüp soldurur, bitenleri gizler.</summary>
-        public void Tick(float deltaTime, Vector2 playerPosition)
+        public void Tick(float deltaTime, Vector2 playerPosition, Direction facing)
         {
+            TickSlash(deltaTime, playerPosition, facing);
+
             foreach (var flash in flashes)
             {
                 if (!flash.Renderer.gameObject.activeSelf) continue;
@@ -94,8 +108,31 @@ namespace Labyrinthus.Game
             }
         }
 
+        void TickSlash(float deltaTime, Vector2 playerPosition, Direction facing)
+        {
+            if (slashAge < 0f) return;
+            int frame = (int)(slashAge / SlashFrameSeconds);
+            slashAge += deltaTime;
+            if (frame >= slashFrames.Length)
+            {
+                slashAge = -1f;
+                slash.gameObject.SetActive(false);
+                return;
+            }
+
+            slash.gameObject.SetActive(true);
+            slash.sprite = slashFrames[frame] ?? slashFrames[0];
+            slash.transform.localPosition = new Vector3(playerPosition.x, playerPosition.y, 0f);
+            slash.transform.localScale = new Vector3(SlashScale, SlashScale, 1f);
+            // Sprite sağa bakan bir yay; oyuncunun baktığı yöne döndür.
+            float angle = facing == Direction.Up ? 90f : facing == Direction.Left ? 180f : facing == Direction.Down ? 270f : 0f;
+            slash.transform.localRotation = Quaternion.Euler(0f, 0f, angle);
+        }
+
         public void Clear()
         {
+            slashAge = -1f;
+            slash.gameObject.SetActive(false);
             foreach (var flash in flashes)
                 flash.Renderer.gameObject.SetActive(false);
         }
@@ -108,6 +145,7 @@ namespace Labyrinthus.Game
             if (flash == null)
             {
                 flash = new Flash { Renderer = SpriteFactory.CreateSquare("Flash " + flashes.Count, root, color, SortingOrder) };
+                if (burstSprite != null) flash.Renderer.sprite = burstSprite;
                 flashes.Add(flash);
             }
 

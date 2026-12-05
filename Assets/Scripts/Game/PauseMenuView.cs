@@ -22,7 +22,17 @@ namespace Labyrinthus.Game
             game = GetComponent<GameController>();
         }
 
+        readonly StoneButtons stone = new StoneButtons();
+
+        void Update() => stone.Tick();
+
         void OnGUI()
+        {
+            DrawMenu();
+            stone.DrawDebris();
+        }
+
+        void DrawMenu()
         {
             if (game == null || !game.IsPaused) return;
 
@@ -45,12 +55,10 @@ namespace Labyrinthus.Game
             GUI.Label(new Rect(0f, y, Screen.width, 22f * scale), "Büyücü de bekliyor, süre ve eğitim durdu.", dimStyle);
             y += 44f * scale;
 
-            if (GUI.Button(new Rect(x, y, width, 42f * scale), "Devam et (ESC)", buttonStyle))
-                game.SetPaused(false);
+            stone.Button(new Rect(x, y, width, 42f * scale), "Devam et (ESC)", buttonStyle, () => game.SetPaused(false));
             y += 52f * scale;
 
-            if (GUI.Button(new Rect(x, y, width, 42f * scale), "Ana menüye dön", buttonStyle))
-                game.QuitToMainMenu();
+            stone.Button(new Rect(x, y, width, 42f * scale), "Ana menüye dön", buttonStyle, game.QuitToMainMenu);
         }
 
         void EnsureStyles(float scale)

@@ -9,6 +9,7 @@ namespace Labyrinthus.Game
     /// Seçim GameSession'a yazılıp oyun sahnesi açılıyor; GameController seçimi WizardAI'ya aktarıyor.
     /// "Çırağın hafızasını sil" fresh.json'ı siliyor (onay ister); bir sonraki Çırak oyunu sıfırdan başlıyor.
     /// "Ayarlar": müzik ve efekt ses seviyesi (GameAudio.Settings, kaydediliyor).
+    /// Düğmeler taş gibi: basınca çatlıyor (StoneButtons).
     /// Zorluk menüde yok, oyun hep Orta (Yasir'le verilen karar).
     /// Şimdilik OnGUI ile düz bir menü; görseller Gün 4'te.
     /// </summary>
@@ -19,12 +20,14 @@ namespace Labyrinthus.Game
         static readonly Color BackgroundColor = new Color32(0x14, 0x11, 0x18, 0xFF);
         static readonly Color TitleColor = new Color32(0xE8, 0xB8, 0x3A, 0xFF);
         static readonly Color TextColor = new Color32(0xF2, 0xEC, 0xDC, 0xFF);
+        static readonly Color PanelColor = new Color(0.05f, 0.04f, 0.07f, 0.75f);
         static readonly Color DimColor = new Color32(0xA8, 0x9F, 0x94, 0xFF);
 
         string apprenticeStatus = "";
         bool hasApprenticeMemory;
         bool confirmingDelete;
         bool showingSettings;
+        Texture2D titleScreen;
         float lastPreviewTime = -1f;
         string notice = "";
         GUIStyle titleStyle, textStyle, dimStyle, buttonStyle, smallButtonStyle, headingStyle, leftStyle;
@@ -38,6 +41,7 @@ namespace Labyrinthus.Game
                 cam.clearFlags = CameraClearFlags.SolidColor;
                 cam.backgroundColor = BackgroundColor;
             }
+            titleScreen = Art.Texture("title_screen");
             RefreshApprenticeStatus();
             GameAudio.PlayMusic(GameAudio.MenuMusic);
         }
@@ -71,57 +75,105 @@ namespace Labyrinthus.Game
 
         public static void StartGame(WizardMode mode)
         {
-            GameAudio.PlayUi(SoundPlayer.UiClickFile);
             GameSession.Choose(mode);
             SceneManager.LoadScene(GameSceneName);
         }
 
+        readonly StoneButtons stone = new StoneButtons();
+
+        void Update() => stone.Tick();
+
         void OnGUI()
+        {
+            DrawMenu();
+            stone.DrawDebris(); // taş kırıntıları her şeyin üstünde
+        }
+
+        void DrawMenu()
         {
             float scale = Screen.height / 600f;
             EnsureStyles(scale);
 
-            float width = 420f * scale;
-            float x = (Screen.width - width) / 2f;
-            float y = 70f * scale;
+            // Arka plan: başlık ekranı (Gemini ile çizildi). Üstünde "LABYRINTHUS" yazısı zaten var.
+            float y;
+            if (titleScreen != null)
+            {
+                GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), titleScreen, ScaleMode.ScaleAndCrop);
+                y = Screen.height * 0.44f;
+                var old = GUI.color;
+                GUI.color = PanelColor;
+                // Düğmelerin arkasında yarı saydam bir kutu: yazılar okunsun, iki yandaki kale görünmeye devam etsin.
+                float boxWidth = 600f * scale;
+                GUI.DrawTexture(new Rect((Screen.width - boxWidth) / 2f, y - 12f * scale, boxWidth, Screen.height - y - 4f * scale), Texture2D.whiteTexture);
+                GUI.color = old;
+            }
+            else
+            {
+                y = 70f * scale;
+                GUI.Label(new Rect(0f, y, Screen.width, 64f * scale), "Labyrinthus", titleStyle);
+                y += 70f * scale;
+            }
 
-            GUI.Label(new Rect(0f, y, Screen.width, 64f * scale), "Labyrinthus", titleStyle);
-            y += 64f * scale;
+            float width = 560f * scale;
+            float x = (Screen.width - width) / 2f;
             GUI.Label(new Rect(0f, y, Screen.width, 24f * scale), "Büyücünün labirentinden 3 dakika içinde kaç.", dimStyle);
-            y += 60f * scale;
+            y += 34f * scale;
 
             if (showingSettings)
             {
-                DrawSettings(x, y, width, scale);
+                DrawSettings(x + width * 0.12f, y, width * 0.76f, scale);
                 return;
             }
 
-            if (GUI.Button(new Rect(x, y, width, 46f * scale), "Çırak Büyücü", buttonStyle))
-                StartGame(WizardMode.Apprentice);
+            // Çırak ve Usta yan yana.
+            float half = (width - 20f * scale) / 2f;
+            float rightX = x + half + 20f * scale;
+            stone.Button(new Rect(x, y, half, 46f * scale), "Çırak Büyücü", buttonStyle, () => StartGame(WizardMode.Apprentice));
+            stone.Button(new Rect(rightX, y, half, 46f * scale), "Usta Büyücü", buttonStyle, () => StartGame(WizardMode.Master));
             y += 50f * scale;
-            GUI.Label(new Rect(x, y, width, 22f * scale), "Sıfırdan başlar, sana karşı oynadıkça öğrenir.", textStyle);
-            y += 22f * scale;
-            GUI.Label(new Rect(x, y, width, 22f * scale), apprenticeStatus, dimStyle);
-            y += 46f * scale;
+            GUI.Label(new Rect(x, y, half, 40f * scale), "Sıfırdan başlar, sana karşı\noynadıkça öğrenir.", textStyle);
+            GUI.Label(new Rect(rightX, y, half, 40f * scale), "Önceden eğitildi,\nbaştan zor.", textStyle);
+            y += 40f * scale;
+            GUI.Label(new Rect(x, y, half, 22f * scale), apprenticeStatus, dimStyle);
+            y += 34f * scale;
 
-            if (GUI.Button(new Rect(x, y, width, 46f * scale), "Usta Büyücü", buttonStyle))
-                StartGame(WizardMode.Master);
-            y += 50f * scale;
-            GUI.Label(new Rect(x, y, width, 22f * scale), "Önceden eğitildi, baştan zor.", textStyle);
-            y += 44f * scale;
+            DrawBottomRow(x, y, width, scale);
 
-            if (GUI.Button(new Rect(x + width * 0.2f, y, width * 0.6f, 32f * scale), "Ayarlar", smallButtonStyle))
+            GUI.Label(new Rect(0f, Screen.height - 34f * scale, Screen.width, 24f * scale),
+                "Yön tuşları / WASD: yürü     Space: kılıç     ESC: duraklat", dimStyle);
+        }
+
+        /// <summary>Ayarlar ve "Çırağın hafızasını sil" yan yana; silmeye basınca yerine onay sorusu geliyor.</summary>
+        void DrawBottomRow(float x, float y, float width, float scale)
+        {
+            float h = 32f * scale;
+            float w = width * 0.36f;
+            float left = x + width * 0.5f - w - 8f * scale, right = x + width * 0.5f + 8f * scale;
+            if (!confirmingDelete)
             {
-                GameAudio.PlayUi(SoundPlayer.UiClickFile);
-                showingSettings = true;
-                confirmingDelete = false;
+                stone.Button(new Rect(left, y, w, h), "Ayarlar", smallButtonStyle, () =>
+                {
+                    showingSettings = true;
+                    notice = "";
+                });
+                GUI.enabled = hasApprenticeMemory;
+                stone.Button(new Rect(right, y, w, h), "Çırağın hafızasını sil", smallButtonStyle, () =>
+                {
+                    confirmingDelete = true;
+                    notice = "";
+                });
+                GUI.enabled = true;
             }
-            y += 42f * scale;
+            else
+            {
+                GUI.Label(new Rect(x, y - 4f * scale, width, 22f * scale), "Emin misin? Çırak öğrendiği her şeyi unutacak.", textStyle);
+                y += 22f * scale;
+                stone.Button(new Rect(left, y, w, h), "Evet, sil", smallButtonStyle, DeleteApprenticeMemory);
+                stone.Button(new Rect(right, y, w, h), "Vazgeç", smallButtonStyle, () => confirmingDelete = false);
+            }
 
-            DrawDeleteMemory(x, y, width, scale);
-
-            GUI.Label(new Rect(0f, Screen.height - 44f * scale, Screen.width, 24f * scale),
-                "Yön tuşları / WASD: yürü     Space: kılıç", dimStyle);
+            if (notice.Length > 0)
+                GUI.Label(new Rect(x, y + h + 4f * scale, width, 22f * scale), notice, dimStyle);
         }
 
         void DrawSettings(float x, float y, float width, float scale)
@@ -143,11 +195,7 @@ namespace Labyrinthus.Game
             }
             y += 70f * scale;
 
-            if (GUI.Button(new Rect(x + width * 0.25f, y, width * 0.5f, 36f * scale), "Geri", smallButtonStyle))
-            {
-                GameAudio.PlayUi(SoundPlayer.UiClickFile);
-                showingSettings = false;
-            }
+            stone.Button(new Rect(x + width * 0.25f, y, width * 0.5f, 36f * scale), "Geri", smallButtonStyle, () => showingSettings = false);
         }
 
         float VolumeSlider(float x, float y, float width, float scale, string label, float value)
@@ -155,35 +203,6 @@ namespace Labyrinthus.Game
             GUI.Label(new Rect(x, y, width * 0.3f, 24f * scale), label, leftStyle);
             GUI.Label(new Rect(x + width * 0.8f, y, width * 0.2f, 24f * scale), Mathf.RoundToInt(value * 100f) + "%", leftStyle);
             return GUI.HorizontalSlider(new Rect(x + width * 0.3f, y + 8f * scale, width * 0.47f, 20f * scale), value, 0f, 1f);
-        }
-
-        void DrawDeleteMemory(float x, float y, float width, float scale)
-        {
-            float h = 32f * scale;
-            if (!confirmingDelete)
-            {
-                GUI.enabled = hasApprenticeMemory;
-                if (GUI.Button(new Rect(x + width * 0.2f, y, width * 0.6f, h), "Çırağın hafızasını sil", smallButtonStyle))
-                {
-                    GameAudio.PlayUi(SoundPlayer.UiClickFile);
-                    confirmingDelete = true;
-                    notice = "";
-                }
-                GUI.enabled = true;
-            }
-            else
-            {
-                GUI.Label(new Rect(x, y - 2f * scale, width, 22f * scale), "Emin misin? Çırak öğrendiği her şeyi unutacak.", textStyle);
-                y += 24f * scale;
-                float half = width * 0.3f;
-                if (GUI.Button(new Rect(x + width * 0.2f, y, half - 4f * scale, h), "Evet, sil", smallButtonStyle))
-                    DeleteApprenticeMemory();
-                if (GUI.Button(new Rect(x + width * 0.5f + 4f * scale, y, half - 4f * scale, h), "Vazgeç", smallButtonStyle))
-                    confirmingDelete = false;
-            }
-
-            if (notice.Length > 0)
-                GUI.Label(new Rect(x, y + h + 6f * scale, width, 22f * scale), notice, dimStyle);
         }
 
         void EnsureStyles(float scale)
