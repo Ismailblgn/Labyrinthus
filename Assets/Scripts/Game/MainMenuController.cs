@@ -9,6 +9,7 @@ namespace Labyrinthus.Game
     /// Seçim GameSession'a yazılıp oyun sahnesi açılıyor; GameController seçimi WizardAI'ya aktarıyor.
     /// "Çırağın hafızasını sil" fresh.json'ı siliyor (onay ister); bir sonraki Çırak oyunu sıfırdan başlıyor.
     /// "Ayarlar": müzik ve efekt ses seviyesi (GameAudio.Settings, kaydediliyor).
+    /// Düğmeler taş gibi: basınca çatlıyor (StoneButtons).
     /// Zorluk menüde yok, oyun hep Orta (Yasir'le verilen karar).
     /// Şimdilik OnGUI ile düz bir menü; görseller Gün 4'te.
     /// </summary>
@@ -74,12 +75,21 @@ namespace Labyrinthus.Game
 
         public static void StartGame(WizardMode mode)
         {
-            GameAudio.PlayUi(SoundPlayer.UiClickFile);
             GameSession.Choose(mode);
             SceneManager.LoadScene(GameSceneName);
         }
 
+        readonly StoneButtons stone = new StoneButtons();
+
+        void Update() => stone.Tick();
+
         void OnGUI()
+        {
+            DrawMenu();
+            stone.DrawDebris(); // taş kırıntıları her şeyin üstünde
+        }
+
+        void DrawMenu()
         {
             float scale = Screen.height / 600f;
             EnsureStyles(scale);
@@ -118,10 +128,8 @@ namespace Labyrinthus.Game
             // Çırak ve Usta yan yana.
             float half = (width - 20f * scale) / 2f;
             float rightX = x + half + 20f * scale;
-            if (GUI.Button(new Rect(x, y, half, 46f * scale), "Çırak Büyücü", buttonStyle))
-                StartGame(WizardMode.Apprentice);
-            if (GUI.Button(new Rect(rightX, y, half, 46f * scale), "Usta Büyücü", buttonStyle))
-                StartGame(WizardMode.Master);
+            stone.Button(new Rect(x, y, half, 46f * scale), "Çırak Büyücü", buttonStyle, () => StartGame(WizardMode.Apprentice));
+            stone.Button(new Rect(rightX, y, half, 46f * scale), "Usta Büyücü", buttonStyle, () => StartGame(WizardMode.Master));
             y += 50f * scale;
             GUI.Label(new Rect(x, y, half, 40f * scale), "Sıfırdan başlar, sana karşı\noynadıkça öğrenir.", textStyle);
             GUI.Label(new Rect(rightX, y, half, 40f * scale), "Önceden eğitildi,\nbaştan zor.", textStyle);
@@ -143,29 +151,25 @@ namespace Labyrinthus.Game
             float left = x + width * 0.5f - w - 8f * scale, right = x + width * 0.5f + 8f * scale;
             if (!confirmingDelete)
             {
-                if (GUI.Button(new Rect(left, y, w, h), "Ayarlar", smallButtonStyle))
+                stone.Button(new Rect(left, y, w, h), "Ayarlar", smallButtonStyle, () =>
                 {
-                    GameAudio.PlayUi(SoundPlayer.UiClickFile);
                     showingSettings = true;
                     notice = "";
-                }
+                });
                 GUI.enabled = hasApprenticeMemory;
-                if (GUI.Button(new Rect(right, y, w, h), "Çırağın hafızasını sil", smallButtonStyle))
+                stone.Button(new Rect(right, y, w, h), "Çırağın hafızasını sil", smallButtonStyle, () =>
                 {
-                    GameAudio.PlayUi(SoundPlayer.UiClickFile);
                     confirmingDelete = true;
                     notice = "";
-                }
+                });
                 GUI.enabled = true;
             }
             else
             {
                 GUI.Label(new Rect(x, y - 4f * scale, width, 22f * scale), "Emin misin? Çırak öğrendiği her şeyi unutacak.", textStyle);
                 y += 22f * scale;
-                if (GUI.Button(new Rect(left, y, w, h), "Evet, sil", smallButtonStyle))
-                    DeleteApprenticeMemory();
-                if (GUI.Button(new Rect(right, y, w, h), "Vazgeç", smallButtonStyle))
-                    confirmingDelete = false;
+                stone.Button(new Rect(left, y, w, h), "Evet, sil", smallButtonStyle, DeleteApprenticeMemory);
+                stone.Button(new Rect(right, y, w, h), "Vazgeç", smallButtonStyle, () => confirmingDelete = false);
             }
 
             if (notice.Length > 0)
@@ -191,11 +195,7 @@ namespace Labyrinthus.Game
             }
             y += 70f * scale;
 
-            if (GUI.Button(new Rect(x + width * 0.25f, y, width * 0.5f, 36f * scale), "Geri", smallButtonStyle))
-            {
-                GameAudio.PlayUi(SoundPlayer.UiClickFile);
-                showingSettings = false;
-            }
+            stone.Button(new Rect(x + width * 0.25f, y, width * 0.5f, 36f * scale), "Geri", smallButtonStyle, () => showingSettings = false);
         }
 
         float VolumeSlider(float x, float y, float width, float scale, string label, float value)
