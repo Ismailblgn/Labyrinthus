@@ -56,7 +56,7 @@ namespace Labyrinthus.Game
         public void Play(SoundCue cue)
         {
             if (cue == SoundCue.None || !loaded.TryGetValue(cue, out var clip)) return;
-            source.PlayOneShot(clip, Clips[cue].volume);
+            source.PlayOneShot(clip, Clips[cue].volume * GameAudio.Settings.Effects);
         }
     }
 }

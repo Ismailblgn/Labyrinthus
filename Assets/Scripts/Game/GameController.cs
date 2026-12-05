@@ -87,6 +87,7 @@ namespace Labyrinthus.Game
             wizard = new WizardView(transform);
             effects = new EffectsView(transform);
             sounds = new SoundPlayer(gameObject);
+            GameAudio.PlayMusic(GameAudio.GameMusic);
             if (GetComponent<HudView>() == null) gameObject.AddComponent<HudView>();
             if (GetComponent<RoundEndView>() == null) gameObject.AddComponent<RoundEndView>();
             if (GetComponent<PauseMenuView>() == null) gameObject.AddComponent<PauseMenuView>();
