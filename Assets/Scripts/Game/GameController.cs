@@ -27,6 +27,8 @@ namespace Labyrinthus.Game
         PlayerView player;
         WizardView wizard;
         EffectsView effects;
+        SoundPlayer sounds;
+        bool roundEndSoundPlayed;
         WizardAI wizardAI;
         readonly KeyboardInput input = new KeyboardInput();
         readonly DebugKeys debugKeys = new DebugKeys();
@@ -84,6 +86,7 @@ namespace Labyrinthus.Game
             player = new PlayerView(transform);
             wizard = new WizardView(transform);
             effects = new EffectsView(transform);
+            sounds = new SoundPlayer(gameObject);
             if (GetComponent<HudView>() == null) gameObject.AddComponent<HudView>();
             if (GetComponent<RoundEndView>() == null) gameObject.AddComponent<RoundEndView>();
             if (GetComponent<PauseMenuView>() == null) gameObject.AddComponent<PauseMenuView>();
@@ -107,6 +110,8 @@ namespace Labyrinthus.Game
             player.SetPosition(currentPosition);
             wizard.Clear();
             effects.Attach(Sim);
+            sounds.Attach(Sim);
+            roundEndSoundPlayed = false;
         }
 
         void Update()
@@ -123,6 +128,11 @@ namespace Labyrinthus.Game
             // Tur bitince R ile yeni tur (harita ve başlangıç noktası yeniden seçilir).
             if (Sim.IsOver)
             {
+                if (!roundEndSoundPlayed)
+                {
+                    sounds.PlayRoundEnd(Sim.Outcome);
+                    roundEndSoundPlayed = true;
+                }
                 if (keyboard != null && keyboard.rKey.wasPressedThisFrame) StartRound();
                 player.SetBlinking(false, Time.time);
                 return;
