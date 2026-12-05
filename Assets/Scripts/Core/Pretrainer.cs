@@ -40,8 +40,14 @@ namespace Labyrinthus.Core
         /// <summary>Kaç turda bir doğrulama sınavı yapılacağı; 0 ise hiç (o zaman en iyi model = son model).</summary>
         public int ValidateEvery = 100;
 
-        /// <summary>Doğrulama sınavındaki botların seed'leri: 3 harita × 3 başlangıç × 3 çarpan × bu kadar tur.</summary>
-        public int[] ValidationBotSeeds = { 1, 2 };
+        /// <summary>
+        /// Doğrulama sınavı oyundaki koşullarda: Usta oyunda Orta zorlukta (epsilon 0,1, çarpan 1) oynuyor.
+        /// Epsilon 0'lık sınav, %10 rastgele aksiyonla çöken kırılgan bir duvar döngüsünü (eps 0'da %82, oyunda %19) seçiyordu.
+        /// 3 harita × 3 başlangıç × çarpanlar × bot seed'leri = 54 tur.
+        /// </summary>
+        public float ValidationEpsilon = 0.1f;
+        public float[] ValidationMultipliers = { 1f };
+        public int[] ValidationBotSeeds = { 1, 2, 3, 4, 5, 6 };
 
         /// <summary>Güvenlik sınırı: tur süresi dolmadan bitmeyen bir tur olmamalı (180 sn = 3600 adım).</summary>
         public int MaxStepsPerEpisode = 5000;
@@ -64,7 +70,7 @@ namespace Labyrinthus.Core
     /// Aynı seed ve aynı haritalarla aynı sonuç.
     ///
     /// En iyi model: DQN zirveye çıktıktan sonra bozulabiliyor, bu yüzden son model değil en iyisi kaydediliyor.
-    /// Her <see cref="PretrainSettings.ValidateEvery"/> turda sabit bir sınav (epsilon 0, eğitim yok) oynatılıyor;
+    /// Her <see cref="PretrainSettings.ValidateEvery"/> turda oyundaki koşullarda sabit bir sınav (eğitim yok) oynatılıyor;
     /// en yüksek kazanma oranını (eşitlikte ödülü) alan modelin kopyası <see cref="BestModel"/>.
     /// </summary>
     public sealed class Pretrainer
@@ -168,7 +174,8 @@ namespace Labyrinthus.Core
         /// <summary>Doğrulama sınavı yapar; şimdiye kadarkinden iyiyse modeli en iyi olarak saklar.</summary>
         public ValidationResult Validate()
         {
-            var result = Evaluate(Agent, maps, settings.ValidationBotSeeds, settings.Bot, settings.Sim);
+            var result = Evaluate(Agent, maps, settings.ValidationBotSeeds, settings.Bot, settings.Sim,
+                settings.ValidationMultipliers, settings.ValidationEpsilon);
             result.Episode = history.Count;
             validations.Add(result);
 
@@ -182,11 +189,12 @@ namespace Labyrinthus.Core
         }
 
         /// <summary>
-        /// Sabit sınav: her harita × başlangıç noktası × cooldown çarpanı (0,7 / 1 / 1,5) × bot seed'i için bir tur.
-        /// Büyücü epsilon 0 ile oynuyor ve öğrenmiyor; aynı ajan ve aynı seed'lerle aynı sonuç.
+        /// Sabit sınav: her harita × başlangıç noktası × cooldown çarpanı (varsayılan 0,7 / 1 / 1,5) × bot seed'i için bir tur.
+        /// Büyücü öğrenmiyor. Rastgele aksiyonlar (epsilon) turun kendi seed'li rastgelesinden; aynı ajan ve aynı seed'lerle
+        /// aynı sonuç.
         /// </summary>
         public static ValidationResult Evaluate(DqnAgent agent, IReadOnlyList<MapData> maps, int[] botSeeds, BotSettings bot = null,
-            SimConfig baseConfig = null)
+            SimConfig baseConfig = null, float[] multipliers = null, float epsilon = 0f)
         {
             if (agent == null) throw new ArgumentNullException(nameof(agent));
             if (botSeeds == null || botSeeds.Length == 0) throw new ArgumentException("En az bir bot seed'i gerekli.", nameof(botSeeds));
@@ -195,7 +203,7 @@ namespace Labyrinthus.Core
             double reward = 0;
             foreach (var map in maps)
                 foreach (var spawn in map.Spawns)
-                    foreach (float multiplier in ValidationMultipliers)
+                    foreach (float multiplier in multipliers ?? ValidationMultipliers)
                         foreach (int seed in botSeeds)
                         {
                             var config = (baseConfig ?? new SimConfig()).Clone();
@@ -203,6 +211,13 @@ namespace Labyrinthus.Core
                             var sim = new Sim(map, config, spawn, new Random(seed * 7919 + map.Id));
                             var player = new BotPlayer(sim, new Random(seed), bot);
                             var brain = new WizardBrain(sim, agent, false, 0f);
+                            if (epsilon > 0f)
+                            {
+                                var explore = new Random(seed * 104729 + map.Id);
+                                brain.PolicyOverride = state => explore.NextDouble() < epsilon
+                                    ? explore.Next(WizardActions.Count)
+                                    : agent.SelectAction(state, 0f);
+                            }
                             for (int step = 0; !brain.RoundFinished && step < 5000; step++)
                             {
                                 var dir = player.Act(out bool sword);

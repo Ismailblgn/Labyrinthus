@@ -47,6 +47,20 @@ namespace Labyrinthus.Tests
         }
 
         [Test]
+        public void ShippedPretrainedModelLoads()
+        {
+            // pretrained.json ön eğitimden (Editor menüsü ya da .NET'te aynı Pretrainer) geliyor; Unity'de okunabilmeli.
+            var data = ModelJson.FromJsonOrNull(ModelStorage.LoadPretrainedOrNull());
+            Assert.That(data, Is.Not.Null);
+            Assert.That(data.layerSizes, Is.EqualTo(new[] { 35, 64, 64, 8 }));
+
+            var agent = new DqnAgent(new Random(1));
+            agent.Load(data);
+            Assert.That(data.parameters.Length, Is.EqualTo(35 * 64 + 64 + 64 * 64 + 64 + 64 * 8 + 8));
+            foreach (float p in data.parameters) Assert.That(float.IsNaN(p) || float.IsInfinity(p), Is.False);
+        }
+
+        [Test]
         public void EmptyOrBrokenJsonGivesNull()
         {
             Assert.That(ModelJson.FromJsonOrNull(null), Is.Null);

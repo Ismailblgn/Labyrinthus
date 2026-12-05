@@ -7,7 +7,8 @@ namespace Labyrinthus.Tests
 {
     public class BotPlayerTests
     {
-        static BotSettings NoDetours() => new BotSettings { DetourChance = 0 };
+        /// <summary>Sapmasız ve hatasız (küreye hep tepki, her dikeni görür) bot.</summary>
+        static BotSettings NoDetours() => new BotSettings { DetourChance = 0, SwordReactChance = 1, SpikeMissChance = 0 };
 
         /// <summary>
         /// Tek çıkış (3,6), iki yol: başlangıç (4,1)'den sağ yol 8 kare ((5,1)…(5,4)), sol yol 10 kare ((3,1)…(1,4)).
@@ -118,6 +119,56 @@ namespace Labyrinthus.Tests
                 Assert.That(sim.PlayerCurrentTile == spikeTile && sim.HasSpikeAt(spikeTile), Is.False, "Dikene basmamalı."));
             Assert.That(sim.Outcome, Is.EqualTo(Outcome.Escaped));
             Assert.That(sim.Lives, Is.EqualTo(3));
+        }
+
+        /// <summary>TwoRoutes'ta oyuncuyu (5,2)'ye götürüp diken atar ve başlangıca geri getirir.</summary>
+        static Sim TwoRoutesWithSpike(int seed)
+        {
+            var sim = new Sim(MapData.Parse(0, "t", TwoRoutesRows), new SimConfig(), TwoRoutesSpawn, new Random(seed));
+            Hold(sim, Direction.Right, 5);
+            Hold(sim, Direction.Up, 5);
+            Assert.That(sim.Execute(WizardAction.Spike), Is.EqualTo(ActionResult.Ok));
+            Hold(sim, Direction.Down, 5);
+            Hold(sim, Direction.Left, 5);
+            return sim;
+        }
+
+        [Test]
+        public void SometimesMissesASpikeWarning()
+        {
+            int missed = 0, seen = 0;
+            for (int seed = 0; seed < 60; seed++)
+            {
+                var sim = TwoRoutesWithSpike(seed);
+                var bot = new BotPlayer(sim, new Random(seed), new BotSettings { DetourChance = 0 });
+                if (bot.Act(out _) == Direction.Right) missed++; // dikeni görmeyince kısa yol
+                else seen++;
+            }
+            Assert.That(new BotSettings().SpikeMissChance, Is.EqualTo(0.3));
+            Assert.That(missed, Is.InRange(8, 32), "Yaklaşık %30.");
+            Assert.That(seen, Is.GreaterThan(missed));
+        }
+
+        [Test]
+        public void SometimesIgnoresTheOrb()
+        {
+            int cut = 0, ignored = 0;
+            for (int seed = 0; seed < 60; seed++)
+            {
+                var sim = new Sim(TestMaps.Open(9, 9), new SimConfig(), new Int2(4, 4), new Random(seed));
+                var bot = new BotPlayer(sim, new Random(seed), new BotSettings { DetourChance = 0 });
+                Assert.That(sim.Execute(WizardAction.IceOrb), Is.EqualTo(ActionResult.Ok));
+                Play(sim, bot, maxSteps: 40);
+                if (sim.OrbsCut == 1) cut++;
+                else
+                {
+                    ignored++;
+                    Assert.That(sim.Lives, Is.EqualTo(2), "Kesmediği küre çarpıyor.");
+                }
+            }
+            Assert.That(new BotSettings().SwordReactChance, Is.EqualTo(0.5));
+            Assert.That(cut, Is.InRange(15, 45));
+            Assert.That(ignored, Is.InRange(15, 45));
         }
 
         [Test]

@@ -171,7 +171,7 @@ namespace Labyrinthus.Tests
             Assert.That(trainer.Validations.Count, Is.EqualTo(3));
             Assert.That(trainer.Validations.Select(v => v.Episode), Is.EqualTo(new[] { 1, 2, 3 }));
             foreach (var v in trainer.Validations)
-                Assert.That(v.Rounds, Is.EqualTo(3 * 3 * 3), "3 harita × 3 başlangıç × 3 çarpan × 1 bot");
+                Assert.That(v.Rounds, Is.EqualTo(3 * 3 * 1), "3 harita × 3 başlangıç × 1 çarpan (oyundaki) × 1 bot");
 
             var best = trainer.BestValidation;
             foreach (var v in trainer.Validations)
@@ -181,11 +181,32 @@ namespace Labyrinthus.Tests
             // Kaydedilecek model en iyi sınavdaki ağ: aynı sınavı yeniden oynayınca aynı sonuç.
             var agent = new DqnAgent(new Random(5), Small().Dqn);
             agent.Load(trainer.BestModel);
-            var again = Pretrainer.Evaluate(agent, Maps.All(), new[] { 1 });
+            var again = Pretrainer.Evaluate(agent, Maps.All(), new[] { 1 }, null, null, settings.ValidationMultipliers, settings.ValidationEpsilon);
             Assert.That(again.WinRate, Is.EqualTo(best.WinRate));
             Assert.That(again.AverageReward, Is.EqualTo(best.AverageReward).Within(1e-4));
 
             Assert.That(trainer.Report(), Does.Contain("En iyi doğrulama"));
+        }
+
+        [Test]
+        public void ValidationPlaysLikeTheGame()
+        {
+            var settings = new PretrainSettings();
+            Assert.That(settings.ValidationEpsilon, Is.EqualTo(WizardBrain.EpsilonFor(Difficulty.Normal)), "Usta oyunda Orta'da oynuyor.");
+            Assert.That(settings.ValidationMultipliers, Is.EqualTo(new[] { 1f }));
+
+            // Rastgele aksiyonlar sınavın kendi seed'inden: ajanın durumundan bağımsız, aynı sonuç.
+            var a = new DqnAgent(new Random(3), Small().Dqn);
+            var b = new DqnAgent(new Random(99), Small().Dqn);
+            b.Load(a.ToSaveData());
+            var ra = Pretrainer.Evaluate(a, Maps.All(), new[] { 1 }, null, null, new[] { 1f }, 0.5f);
+            var rb = Pretrainer.Evaluate(b, Maps.All(), new[] { 1 }, null, null, new[] { 1f }, 0.5f);
+            Assert.That(ra.Rounds, Is.EqualTo(9));
+            Assert.That(rb.WinRate, Is.EqualTo(ra.WinRate));
+            Assert.That(rb.AverageReward, Is.EqualTo(ra.AverageReward).Within(1e-4));
+
+            var greedy = Pretrainer.Evaluate(a, Maps.All(), new[] { 1 }, null, null, new[] { 1f });
+            Assert.That(greedy.AverageReward, Is.Not.EqualTo(ra.AverageReward), "Epsilon sınavı değiştiriyor.");
         }
 
         [Test]

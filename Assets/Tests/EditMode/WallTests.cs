@@ -116,23 +116,24 @@ namespace Labyrinthus.Tests
         }
 
         [Test]
-        public void FourthWallRemovesTheOldest()
+        public void ThirdWallRemovesTheOldest()
         {
             var sim = NewSim();
             var events = new List<SimEvent>();
+            Assert.That(sim.Config.MaxWalls, Is.EqualTo(2), "En az iki çıkış hep açık.");
 
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < 2; i++)
             {
                 Assert.That(sim.Execute((WizardAction)i), Is.EqualTo(ActionResult.Ok));
                 WaitWallCooldown(sim);
             }
-            Assert.That(sim.WallCount, Is.EqualTo(3));
+            Assert.That(sim.WallCount, Is.EqualTo(2));
             Assert.That(sim.OldestWallExit, Is.EqualTo(0));
 
             sim.Events += events.Add;
             Assert.That(sim.Execute(WizardAction.WallExit3), Is.EqualTo(ActionResult.Ok));
 
-            Assert.That(sim.WallCount, Is.EqualTo(3));
+            Assert.That(sim.WallCount, Is.EqualTo(2));
             Assert.That(sim.IsExitClosed(0), Is.False);
             Assert.That(sim.IsExitClosed(3), Is.True);
             Assert.That(sim.IsBlocked(new Int2(4, 7)), Is.False);
@@ -157,7 +158,7 @@ namespace Labyrinthus.Tests
                 int closed = 0;
                 for (int e = 0; e < 4; e++) if (sim.IsExitClosed(e)) closed++;
                 Assert.That(closed, Is.EqualTo(sim.WallCount));
-                Assert.That(sim.WallCount, Is.LessThanOrEqualTo(3));
+                Assert.That(sim.WallCount, Is.LessThanOrEqualTo(sim.Config.MaxWalls));
                 Assert.That(closed, Is.LessThan(4));
             }
         }
@@ -230,7 +231,7 @@ namespace Labyrinthus.Tests
 
             var farther = NewSim(new SimConfig { WallBlockedNearPlayer = 2 });
             Assert.That(farther.Execute(WizardAction.WallExit0), Is.EqualTo(ActionResult.Ok), "3 kare uzaklık, sınır 2: kapatılabilir.");
-            Assert.That(new SimConfig().WallBlockedNearPlayer, Is.EqualTo(5), "Oyundaki değer (deneyle seçildi).");
+            Assert.That(new SimConfig().WallBlockedNearPlayer, Is.EqualTo(3), "Oyundaki değer (deneyle seçildi).");
         }
 
         [Test]
