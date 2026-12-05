@@ -24,10 +24,13 @@ namespace Labyrinthus.Core
         const string Grid = "#e3e3e3";
         const string RewardColor = "#3a6ea5";
         const string WinColor = "#b04a5a";
+        const string ValidationColor = "#2f7d4f";
 
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
-        public static string Build(IReadOnlyList<EpisodeStats> stats, int window = DefaultWindow)
+        /// <param name="validations">Doğrulama sınavları (alt panelde yeşil çizgi, en iyisi halkalı); null ise çizilmez.</param>
+        public static string Build(IReadOnlyList<EpisodeStats> stats, IReadOnlyList<ValidationResult> validations = null,
+            int window = DefaultWindow)
         {
             if (stats == null) throw new ArgumentNullException(nameof(stats));
             if (window <= 0) throw new ArgumentOutOfRangeException(nameof(window));
@@ -40,12 +43,21 @@ namespace Labyrinthus.Core
 
             int n = stats.Count;
             int w = Math.Min(100, n);
-            Text(sb, Width / 2, 24, "Labyrinthus ön eğitim: büyücü (DQN) bota karşı", "middle", 15, "bold");
-            Text(sb, Width / 2, 40, n == 0
+            ValidationResult best = null;
+            if (validations != null)
+                foreach (var v in validations)
+                    if (best == null || v.WinRate > best.WinRate || (v.WinRate == best.WinRate && v.AverageReward > best.AverageReward))
+                        best = v; // Pretrainer ile aynı kural
+
+            string subtitle = n == 0
                 ? "Veri yok"
-                : string.Format(Inv, "{0} tur · büyücünün kazanma oranı ilk {1} tur %{2:0} → son {1} tur %{3:0}",
-                    n, w, 100f * Pretrainer.WizardWinRate(stats, 0, w), 100f * Pretrainer.WizardWinRate(stats, n - w, w)),
-                "middle", 12, "normal");
+                : string.Format(Inv, "{0} tur · eğitimde kazanma oranı ilk {1} tur %{2:0} → son {1} tur %{3:0}",
+                    n, w, 100f * Pretrainer.WizardWinRate(stats, 0, w), 100f * Pretrainer.WizardWinRate(stats, n - w, w));
+            if (best != null)
+                subtitle += string.Format(Inv, " · en iyi doğrulama %{0:0} (tur {1}, kaydedilen model)", 100f * best.WinRate, best.Episode);
+
+            Text(sb, Width / 2, 24, "Labyrinthus ön eğitim: büyücü (DQN) bota karşı", "middle", 15, "bold");
+            Text(sb, Width / 2, 40, subtitle, "middle", 12, "normal");
 
             var rewards = new float[n];
             var wins = new float[n];
@@ -74,8 +86,32 @@ namespace Labyrinthus.Core
                 Line(sb, MovingAverage(rewards, window), n, rMin, rMax, top1, RewardColor);
             }
 
-            Panel(sb, top2, 0f, 100f, n, "Büyücünün kazanma oranı, % (" + window + " turluk ortalama)", true);
+            string winTitle = "Büyücünün kazanma oranı, % (kırmızı: eğitimde, " + window + " turluk ortalama" +
+                              (validations != null && validations.Count > 0 ? "; yeşil: doğrulama sınavı, rastgelelik yok)" : ")");
+            Panel(sb, top2, 0f, 100f, n, winTitle, true);
             if (n > 0) Line(sb, MovingAverage(wins, window), n, 0f, 100f, top2, WinColor);
+            if (n > 0 && validations != null && validations.Count > 0)
+            {
+                var xs = new float[validations.Count];
+                var ys = new float[validations.Count];
+                sb.Append("<polyline fill=\"none\" stroke=\"").Append(ValidationColor).Append("\" stroke-width=\"1.5\" points=\"");
+                for (int i = 0; i < validations.Count; i++)
+                {
+                    xs[i] = X(Math.Max(0, validations[i].Episode - 1), n);
+                    ys[i] = Y(100f * validations[i].WinRate, 0f, 100f, top2);
+                    if (i > 0) sb.Append(' ');
+                    sb.Append(F(xs[i])).Append(',').Append(F(ys[i]));
+                }
+                sb.Append("\"/>\n");
+                for (int i = 0; i < validations.Count; i++)
+                {
+                    sb.Append("<circle cx=\"").Append(F(xs[i])).Append("\" cy=\"").Append(F(ys[i])).Append("\" r=\"2.5\" fill=\"")
+                      .Append(ValidationColor).Append("\"/>\n");
+                    if (validations[i] == best)
+                        sb.Append("<circle cx=\"").Append(F(xs[i])).Append("\" cy=\"").Append(F(ys[i])).Append("\" r=\"6\" fill=\"none\" stroke=\"")
+                          .Append(ValidationColor).Append("\" stroke-width=\"1.5\"/>\n");
+                }
+            }
 
             Text(sb, Left + (Width - Left - Right) / 2, Height - 8, "Tur", "middle", 12, "normal");
             sb.Append("</svg>\n");

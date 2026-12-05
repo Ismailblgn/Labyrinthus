@@ -29,7 +29,19 @@ namespace Labyrinthus.Core
 
         // Büyücü: duvar
         public float WallCooldown = 4f;
-        public int MaxWalls = 3;
+
+        /// <summary>
+        /// Aynı anda en fazla duvar; en az iki çıkış hep açık. 3 duvarla büyücü sadece kapı kapatıp süreyi dolduruyordu.
+        /// </summary>
+        public int MaxWalls = 2;
+
+        /// <summary>
+        /// Oyuncu bir çıkışın ön karesine bu kadar kareden (yol mesafesi) yakınsa o çıkışa duvar konamaz (Invalid).
+        /// Yoksa büyücü oyuncunun yöneldiği kapıyı her seferinde son anda kapatabiliyordu. 0: sadece eski kural
+        /// (oyuncunun durduğu ya da girmekte olduğu kare). Deney (6000 tur, hatalı bot, 2 duvar): 4 sn + 3 kare büyücüye
+        /// bota karşı ~%41 kazanma, yarısı öldürerek; 6 sn ya da 5 kare büyücüyü %17–26'ya düşürdü.
+        /// </summary>
+        public int WallBlockedNearPlayer = 3;
 
         // Büyücü: diken
         public float SpikeCooldown = 3f;

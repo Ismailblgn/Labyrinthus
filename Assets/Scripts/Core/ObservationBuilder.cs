@@ -3,7 +3,7 @@ using System;
 namespace Labyrinthus.Core
 {
     /// <summary>
-    /// Modelin 35 girdisi, hepsi 0–1 (Prototipten Öğrenilenler, bölüm 6). Bir tur için kuruluyor; çıkış mesafesi
+    /// Modelin 37 girdisi, hepsi 0–1 (Prototipten Öğrenilenler, bölüm 6). Bir tur için kuruluyor; çıkış mesafesi
     /// değişimi için önceki girdideki mesafeleri hatırlıyor.
     ///
     /// | 0–1   | oyuncunun karesi: x / (genişlik − 1), y / (yükseklik − 1)                         |
@@ -16,10 +16,15 @@ namespace Labyrinthus.Core
     /// | 25–28 | kalan cooldown / cooldown süresi: duvar, diken, küre, ters tuş                     |
     /// | 29–31 | küre var mı, oyuncu buzda mı, ters tuş aktif mi                                    |
     /// | 32–34 | can / azami can, kılıç hazır mı, kalan süre / tur süresi                           |
+    /// | 35    | en yakın dikene yakınlık: 1 − min(d, 4) / 4 (BFS; üstündeyse 1, diken yoksa 0)      |
+    /// | 36    | o dikenin evresi: yoksa 0, uyarıda 0,2 → 0,8 (açılmaya yaklaştıkça), açık 1          |
+    ///
+    /// 35–36 kombolar için: model dikeni görmeden "oyuncu dikenin yanında, şimdi ters tuş" anını ayırt edemiyordu.
     /// </summary>
     public sealed class ObservationBuilder
     {
-        public const int Size = 35;
+        public const int Size = 37;
+        public const int SpikeRange = 4;
         public const int ExitCount = 4;
         public const int MapCount = 3;
 
@@ -33,6 +38,7 @@ namespace Labyrinthus.Core
         public const int CooldownIndex = 25;
         public const int StatusIndex = 29;
         public const int PlayerIndex = 32;
+        public const int SpikeIndex = 35;
 
         static readonly WizardAction[] CooldownActions =
             { WizardAction.WallExit0, WizardAction.Spike, WizardAction.IceOrb, WizardAction.ReverseControls };
@@ -79,7 +85,7 @@ namespace Labyrinthus.Core
             for (int i = 0; i < ExitCount; i++) distances[i] = previousDistances[i] = -1;
         }
 
-        /// <summary>Girdileri <paramref name="output"/>'a (35) yazar ve mesafeleri bir sonraki değişim için hatırlar.</summary>
+        /// <summary>Girdileri <paramref name="output"/>'a (<see cref="Size"/>) yazar ve mesafeleri bir sonraki değişim için hatırlar.</summary>
         public void Build(Sim sim, float[] output)
         {
             if (sim == null) throw new ArgumentNullException(nameof(sim));
@@ -121,6 +127,26 @@ namespace Labyrinthus.Core
                 if (closed) output[ExitClosedIndex + i] = 1f;
             }
             hasPrevious = true;
+
+            // En yakın diken (aynı BFS'ten)
+            Spike nearest = null;
+            int spikeDistance = int.MaxValue;
+            foreach (var spike in sim.Spikes)
+            {
+                int d = field[spike.Tile];
+                if (d >= 0 && d < spikeDistance)
+                {
+                    spikeDistance = d;
+                    nearest = spike;
+                }
+            }
+            if (nearest != null)
+            {
+                output[SpikeIndex] = 1f - Math.Min(spikeDistance, SpikeRange) / (float)SpikeRange;
+                float warning = sim.Config.SpikeWarningTime;
+                output[SpikeIndex + 1] = nearest.IsRaised ? 1f
+                    : 0.2f + 0.6f * (warning > 0f ? Clamp01(1f - nearest.PhaseLeft / warning) : 1f);
+            }
 
             int oldest = sim.OldestWallExit;
             if (oldest >= 0 && oldest < ExitCount) output[OldestWallIndex + oldest] = 1f;
