@@ -5,8 +5,7 @@ namespace Labyrinthus.Game
 {
     /// <summary>
     /// Ekranın üstündeki gösterge: sol üstte canlar (kalpler), ortada kalan süre.
-    /// Şimdilik OnGUI ile düz şekiller; kalp sprite'ları ve font Gün 4'te.
-    /// Not: WebGL'deki varsayılan fontta ♥ karakteri yok, bu yüzden kalpler kare olarak çiziliyor.
+    /// Kalpler pixel art (heart_full / heart_empty); sprite bulunamazsa renkli kareler.
     /// </summary>
     public sealed class HudView : MonoBehaviour
     {
@@ -19,12 +18,14 @@ namespace Labyrinthus.Game
 
         GameController game;
         GUIStyle timeStyle;
-        Texture2D white;
+        Texture2D white, heartFull, heartEmpty;
 
         void Awake()
         {
             game = GetComponent<GameController>();
             white = Texture2D.whiteTexture;
+            heartFull = Art.Texture("heart_full");
+            heartEmpty = Art.Texture("heart_empty");
         }
 
         void OnGUI()
@@ -42,13 +43,24 @@ namespace Labyrinthus.Game
 
         void DrawLives(Sim sim, float margin, float scale)
         {
-            float size = 22f * scale;
-            float gap = 6f * scale;
+            float size = 28f * scale;
+            float gap = 4f * scale;
             var old = GUI.color;
             for (int i = 0; i < sim.Config.MaxLives; i++)
             {
-                GUI.color = i < sim.Lives ? HeartFull : HeartEmpty;
-                GUI.DrawTexture(new Rect(margin + i * (size + gap), margin, size, size), white);
+                bool full = i < sim.Lives;
+                var rect = new Rect(margin + i * (size + gap), margin, size, size);
+                var texture = full ? heartFull : heartEmpty;
+                if (texture != null)
+                {
+                    GUI.color = Color.white;
+                    GUI.DrawTexture(rect, texture);
+                }
+                else
+                {
+                    GUI.color = full ? HeartFull : HeartEmpty;
+                    GUI.DrawTexture(rect, white);
+                }
             }
             GUI.color = old;
         }
