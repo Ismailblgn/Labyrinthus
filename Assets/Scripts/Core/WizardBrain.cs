@@ -9,7 +9,8 @@ namespace Labyrinthus.Core
         public const float DistanceChange = 0.05f;
         public const float PlayerDamaged = 1f;
         public const float PlayerDied = 5f;
-        public const float TimeUp = 5f;
+        /// <summary>Öldürmekten düşük: 5 iken model sadece duvarla oyalamayı öğreniyordu.</summary>
+        public const float TimeUp = 2f;
         public const float PlayerEscaped = -5f;
         /// <summary>Cooldown'daki ya da geçersiz aksiyon (maskeleme yok, model öğreniyor).</summary>
         public const float WastedAction = -0.1f;

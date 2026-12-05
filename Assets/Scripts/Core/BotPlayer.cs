@@ -13,7 +13,13 @@ namespace Labyrinthus.Core
         public int DetourMaxTiles = 5;
         public int ReverseConfusedTiles = 3;  // ters tuş başladıktan sonra şaşırabileceği kare sayısı
         public double ReverseConfusedChance = 0.5;
+        public double ReverseConfusedNearSpikeChance = 0.8; // 2 kare içinde diken varken (panik)
+        public int ReverseSpikePanicRange = 2;
         public float SwordRange = 1.1f;       // küre bu kadar yakınsa kılıç
+
+        // İnsan gibi hata: kusursuz savunan botla model diken ve küreyi işe yaramaz sanıyordu.
+        public double SwordReactChance = 0.5; // her küre için: kılıcı sallayacak mı
+        public double SpikeMissChance = 0.3;  // her diken için: uyarıyı görmeyip yolunu ona göre çizmeyecek mi
     }
 
     /// <summary>
@@ -25,8 +31,10 @@ namespace Labyrinthus.Core
     /// - Sim yönü kare merkezinde okuduğu için karar, hareket hâlindeyken varılacak kare (MoveTo) için veriliyor.
     /// - Hedef: tur başında rastgele açık çıkış; kapanırsa başka bir açık çıkış (model tek çıkışı kapatmayı ezberlemesin).
     /// - Kavşakta %10 olasılıkla 2–5 kare yanlış yola sapma (geldiği yöne dönmeden).
-    /// - Ters tuş: başladıktan sonraki ilk 3 karede %50 olasılıkla telafi etmiyor, sonra yönü ters gönderiyor.
-    /// - Küre 1,1 karenin içine girince kılıç.
+    /// - Ters tuş: başladıktan sonraki ilk 3 karede %50 olasılıkla (2 kare içinde diken varsa %80, panik) telafi etmiyor,
+    ///   sonra yönü ters gönderiyor.
+    /// - Küre 1,1 karenin içine girince kılıç; ama her kürede %50 olasılıkla hiç tepki vermiyor.
+    /// - Her dikenin uyarısını %30 olasılıkla görmüyor (o diken yol maliyetine girmiyor).
     /// </summary>
     public sealed class BotPlayer
     {
@@ -58,6 +66,11 @@ namespace Labyrinthus.Core
         int confusedLeft;
         bool reverseChoiceMade;
         bool compensate = true;
+
+        // Hatalar: her küre ve diken için bir kez verilen karar
+        IceOrb lastOrb;
+        bool reactToOrb;
+        readonly List<(Spike spike, bool noticed)> knownSpikes = new List<(Spike, bool)>();
 
         public BotPlayer(Sim sim, Random rng, BotSettings settings = null)
         {
@@ -114,7 +127,12 @@ namespace Labyrinthus.Core
         bool ShouldSwing()
         {
             var orb = sim.Orb;
-            if (orb == null || !sim.SwordReady) return false;
+            if (orb != lastOrb)
+            {
+                lastOrb = orb;
+                reactToOrb = orb != null && rng.NextDouble() < settings.SwordReactChance;
+            }
+            if (orb == null || !reactToOrb || !sim.SwordReady) return false;
             float dx = orb.X - sim.PlayerX, dy = orb.Y - sim.PlayerY;
             return dx * dx + dy * dy < settings.SwordRange * settings.SwordRange;
         }
@@ -134,7 +152,10 @@ namespace Labyrinthus.Core
                 if (confusedLeft > 0)
                 {
                     confusedLeft--;
-                    compensate = rng.NextDouble() >= settings.ReverseConfusedChance;
+                    double chance = SpikeNear(sim.PlayerCurrentTile, settings.ReverseSpikePanicRange)
+                        ? settings.ReverseConfusedNearSpikeChance
+                        : settings.ReverseConfusedChance;
+                    compensate = rng.NextDouble() >= chance;
                 }
                 reverseChoiceMade = true;
             }
@@ -239,14 +260,48 @@ namespace Labyrinthus.Core
             return true;
         }
 
+        /// <summary>Görülen dikenlerin imzası; yeni dikenler için görüp görmeme kararını da burada veriyor.</summary>
         int SpikeSignature()
         {
+            for (int i = knownSpikes.Count - 1; i >= 0; i--)
+                if (!Contains(sim.Spikes, knownSpikes[i].spike)) knownSpikes.RemoveAt(i);
+            foreach (var s in sim.Spikes)
+                if (KnownIndex(s) < 0) knownSpikes.Add((s, rng.NextDouble() >= settings.SpikeMissChance));
+
             unchecked
             {
-                int h = sim.Spikes.Count;
-                foreach (var s in sim.Spikes) h = h * 31 + Index(s.Tile) + 1;
+                int h = 0;
+                foreach (var k in knownSpikes)
+                    if (k.noticed) h = h * 31 + Index(k.spike.Tile) + 1;
                 return h;
             }
+        }
+
+        static bool Contains(IReadOnlyList<Spike> list, Spike s)
+        {
+            for (int i = 0; i < list.Count; i++) if (list[i] == s) return true;
+            return false;
+        }
+
+        int KnownIndex(Spike s)
+        {
+            for (int i = 0; i < knownSpikes.Count; i++) if (knownSpikes[i].spike == s) return i;
+            return -1;
+        }
+
+        /// <summary>Kareye (Manhattan) <paramref name="range"/> içinde diken var mı (görülsün görülmesin).</summary>
+        bool SpikeNear(Int2 tile, int range)
+        {
+            foreach (var s in sim.Spikes)
+                if (Math.Abs(s.Tile.X - tile.X) + Math.Abs(s.Tile.Y - tile.Y) <= range) return true;
+            return false;
+        }
+
+        bool NoticedSpikeAt(Int2 tile)
+        {
+            foreach (var k in knownSpikes)
+                if (k.noticed && k.spike.Tile == tile) return true;
+            return false;
         }
 
         /// <summary>Hedef çıkıştan geriye Dijkstra: her karenin hedefe kalan maliyeti.</summary>
@@ -283,7 +338,7 @@ namespace Labyrinthus.Core
         int EnterCost(Int2 tile)
         {
             int cost = 1;
-            if (sim.HasSpikeAt(tile)) cost += settings.SpikeCost;
+            if (NoticedSpikeAt(tile)) cost += settings.SpikeCost;
             if (sim.IceTiles.ContainsKey(tile)) cost += settings.IceCost;
             return cost;
         }

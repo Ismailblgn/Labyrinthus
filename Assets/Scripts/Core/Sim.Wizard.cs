@@ -104,6 +104,13 @@ namespace Labyrinthus.Core
             var front = Map.ExitFronts[exitIndex];
             if (front == MoveFrom || front == MoveTo) return ActionResult.Invalid;
 
+            // Oyuncu kapıya yeterince yaklaştıysa artık kapatılamaz: büyücü erken tahmin etmek zorunda.
+            if (Config.WallBlockedNearPlayer > 0)
+            {
+                int d = ComputePlayerField()[front];
+                if (d >= 0 && d <= Config.WallBlockedNearPlayer) return ActionResult.Invalid;
+            }
+
             // FIFO: sınır doluysa en eski duvar yıkılıyor. 4 çıkış ve en fazla 3 duvar → en az 1 çıkış hep açık.
             if (wallExits.Count >= Config.MaxWalls) RemoveOldestWall();
 

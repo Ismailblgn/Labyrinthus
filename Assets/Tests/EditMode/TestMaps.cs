@@ -26,6 +26,17 @@ namespace Labyrinthus.Tests
 
         public static MapData FourExits() => MapData.Parse(0, "test-4-exits", FourExitsRows);
 
+        /// <summary>
+        /// Kapı kuralı (SimConfig.WallBlockedNearPlayer, oyunda 5) kapalı ayar. Küçük test haritalarında oyuncu çıkışlara
+        /// 5 kareden yakın; duvarın başka davranışlarını sınayan testler kuralı kapatıyor. Kuralın kendisi WallTests'te.
+        /// </summary>
+        public static SimConfig NoWallDistanceRule(SimConfig config = null)
+        {
+            var c = config ?? new SimConfig();
+            c.WallBlockedNearPlayer = 0;
+            return c;
+        }
+
         public static readonly Int2 FourExitsSpawn = new Int2(4, 4);
 
         /// <summary>Duvarsız, çıkışsız, başlangıç noktasız açık alan.</summary>
