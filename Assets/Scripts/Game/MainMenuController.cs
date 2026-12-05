@@ -8,6 +8,7 @@ namespace Labyrinthus.Game
     /// Ana menü (MainMenu sahnesi): "Çırak Büyücü" (sıfırdan, oynarken öğreniyor) ya da "Usta Büyücü" (ön eğitimli).
     /// Seçim GameSession'a yazılıp oyun sahnesi açılıyor; GameController seçimi WizardAI'ya aktarıyor.
     /// "Çırağın hafızasını sil" fresh.json'ı siliyor (onay ister); bir sonraki Çırak oyunu sıfırdan başlıyor.
+    /// "Ayarlar": müzik ve efekt ses seviyesi (GameAudio.Settings, kaydediliyor).
     /// Zorluk menüde yok, oyun hep Orta (Yasir'le verilen karar).
     /// Şimdilik OnGUI ile düz bir menü; görseller Gün 4'te.
     /// </summary>
@@ -23,8 +24,10 @@ namespace Labyrinthus.Game
         string apprenticeStatus = "";
         bool hasApprenticeMemory;
         bool confirmingDelete;
+        bool showingSettings;
+        float lastPreviewTime = -1f;
         string notice = "";
-        GUIStyle titleStyle, textStyle, dimStyle, buttonStyle, smallButtonStyle;
+        GUIStyle titleStyle, textStyle, dimStyle, buttonStyle, smallButtonStyle, headingStyle, leftStyle;
         float stylesScale;
 
         void Start()
@@ -36,6 +39,7 @@ namespace Labyrinthus.Game
                 cam.backgroundColor = BackgroundColor;
             }
             RefreshApprenticeStatus();
+            GameAudio.PlayMusic(GameAudio.MenuMusic);
         }
 
         /// <summary>Çırağın kayıtlı hafızası: kaç tur oynadığı ya da boş olduğu.</summary>
@@ -67,6 +71,7 @@ namespace Labyrinthus.Game
 
         public static void StartGame(WizardMode mode)
         {
+            GameAudio.PlayUi(SoundPlayer.UiClickFile);
             GameSession.Choose(mode);
             SceneManager.LoadScene(GameSceneName);
         }
@@ -85,6 +90,12 @@ namespace Labyrinthus.Game
             GUI.Label(new Rect(0f, y, Screen.width, 24f * scale), "Büyücünün labirentinden 3 dakika içinde kaç.", dimStyle);
             y += 60f * scale;
 
+            if (showingSettings)
+            {
+                DrawSettings(x, y, width, scale);
+                return;
+            }
+
             if (GUI.Button(new Rect(x, y, width, 46f * scale), "Çırak Büyücü", buttonStyle))
                 StartGame(WizardMode.Apprentice);
             y += 50f * scale;
@@ -97,12 +108,53 @@ namespace Labyrinthus.Game
                 StartGame(WizardMode.Master);
             y += 50f * scale;
             GUI.Label(new Rect(x, y, width, 22f * scale), "Önceden eğitildi, baştan zor.", textStyle);
-            y += 52f * scale;
+            y += 44f * scale;
+
+            if (GUI.Button(new Rect(x + width * 0.2f, y, width * 0.6f, 32f * scale), "Ayarlar", smallButtonStyle))
+            {
+                GameAudio.PlayUi(SoundPlayer.UiClickFile);
+                showingSettings = true;
+                confirmingDelete = false;
+            }
+            y += 42f * scale;
 
             DrawDeleteMemory(x, y, width, scale);
 
             GUI.Label(new Rect(0f, Screen.height - 44f * scale, Screen.width, 24f * scale),
                 "Yön tuşları / WASD: yürü     Space: kılıç", dimStyle);
+        }
+
+        void DrawSettings(float x, float y, float width, float scale)
+        {
+            var settings = GameAudio.Settings;
+            GUI.Label(new Rect(x, y, width, 30f * scale), "Ayarlar", headingStyle);
+            y += 50f * scale;
+
+            settings.Music = VolumeSlider(x, y, width, scale, "Müzik", settings.Music);
+            y += 56f * scale;
+
+            float before = settings.Effects;
+            settings.Effects = VolumeSlider(x, y, width, scale, "Efektler", before);
+            // Efekt seviyesini duyarak ayarla: sürgü oynadıkça arada bir deneme sesi.
+            if (!Mathf.Approximately(before, settings.Effects) && Time.unscaledTime - lastPreviewTime > 0.25f)
+            {
+                lastPreviewTime = Time.unscaledTime;
+                GameAudio.PlayUi("orb_cut", 0.8f);
+            }
+            y += 70f * scale;
+
+            if (GUI.Button(new Rect(x + width * 0.25f, y, width * 0.5f, 36f * scale), "Geri", smallButtonStyle))
+            {
+                GameAudio.PlayUi(SoundPlayer.UiClickFile);
+                showingSettings = false;
+            }
+        }
+
+        float VolumeSlider(float x, float y, float width, float scale, string label, float value)
+        {
+            GUI.Label(new Rect(x, y, width * 0.3f, 24f * scale), label, leftStyle);
+            GUI.Label(new Rect(x + width * 0.8f, y, width * 0.2f, 24f * scale), Mathf.RoundToInt(value * 100f) + "%", leftStyle);
+            return GUI.HorizontalSlider(new Rect(x + width * 0.3f, y + 8f * scale, width * 0.47f, 20f * scale), value, 0f, 1f);
         }
 
         void DrawDeleteMemory(float x, float y, float width, float scale)
@@ -113,6 +165,7 @@ namespace Labyrinthus.Game
                 GUI.enabled = hasApprenticeMemory;
                 if (GUI.Button(new Rect(x + width * 0.2f, y, width * 0.6f, h), "Çırağın hafızasını sil", smallButtonStyle))
                 {
+                    GameAudio.PlayUi(SoundPlayer.UiClickFile);
                     confirmingDelete = true;
                     notice = "";
                 }
@@ -141,6 +194,9 @@ namespace Labyrinthus.Game
             titleStyle = Label(42f * scale, TitleColor, FontStyle.Bold);
             textStyle = Label(15f * scale, TextColor, FontStyle.Normal);
             dimStyle = Label(14f * scale, DimColor, FontStyle.Normal);
+            headingStyle = Label(24f * scale, TitleColor, FontStyle.Bold);
+            leftStyle = Label(16f * scale, TextColor, FontStyle.Normal);
+            leftStyle.alignment = TextAnchor.MiddleLeft;
 
             buttonStyle = new GUIStyle(GUI.skin.button)
             {
