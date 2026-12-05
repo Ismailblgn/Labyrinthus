@@ -136,6 +136,7 @@ namespace Labyrinthus.Game
                     roundEndSoundPlayed = true;
                 }
                 if (keyboard != null && keyboard.rKey.wasPressedThisFrame) StartRound();
+                UpdateCamera(currentPosition);
                 player.SetBlinking(false, Time.time);
                 return;
             }
@@ -159,6 +160,7 @@ namespace Labyrinthus.Game
             player.SetBlinking(Sim.IsInvulnerable, Time.time);
             wizard.Sync(Sim, shownPosition);
             effects.Tick(Time.deltaTime, shownPosition, Sim.LastMoveDirection);
+            UpdateCamera(shownPosition);
         }
 
         /// <summary>Yapay zekâ varsa onun zorluğu (ana menüden gelecek), yoksa Orta.</summary>
@@ -166,21 +168,62 @@ namespace Labyrinthus.Game
 
         Vector2 PlayerPosition() => new Vector2(Sim.PlayerX, Sim.PlayerY);
 
-        /// <summary>Kamerayı haritanın ortasına alır, haritanın tamamı ekrana sığacak şekilde büyütür ve üstte gösterge için boşluk bırakır.</summary>
+        // ---- Kamera: oyuncuyu yakından takip eder; Tab basılıyken ya da tur bitince tüm harita ----
+        const float FollowHalfHeight = 5.5f;    // takipte yaklaşık 11 kare yükseklik görünür
+        const float CameraSharpness = 8f;       // ne kadar çabuk yetişsin
+        const float HudSpace = 1.5f;            // tüm harita görünümünde üstte can/süre için boşluk (kare)
+        MapData cameraMap;
+        float overviewSize;
+        Vector3 overviewPosition;
+        bool snapCamera;
+
+        /// <summary>Yeni turda: tüm harita görünümünü hesaplar (Tab ve tur sonu için), kamerayı oyuncuya atlatır.</summary>
         void FitCamera(MapData map)
         {
             var cam = Camera.main;
             if (cam == null) return;
 
             const float margin = 1f;
-            const float hudSpace = 1.5f; // üstte can ve süre göstergesi için boşluk (kare cinsinden)
             cam.orthographic = true;
             cam.backgroundColor = BackgroundColor;
-            cam.transform.position = new Vector3((map.Width - 1) / 2f, (map.Height - 1) / 2f + hudSpace / 2f, -10f);
-
-            float halfHeight = map.Height / 2f + margin + hudSpace / 2f;
+            cameraMap = map;
+            overviewPosition = new Vector3((map.Width - 1) / 2f, (map.Height - 1) / 2f + HudSpace / 2f, -10f);
+            float halfHeight = map.Height / 2f + margin + HudSpace / 2f;
             float halfWidth = map.Width / 2f + margin;
-            cam.orthographicSize = Mathf.Max(halfHeight, halfWidth / cam.aspect);
+            overviewSize = Mathf.Max(halfHeight, halfWidth / cam.aspect);
+            snapCamera = true; // yeni turda kamera oyuncuya atlasın, haritanın öbür ucundan kaymasın
+        }
+
+        /// <summary>Tüm haritayı mı gösteriyoruz: Tab basılıyken ya da tur bitince.</summary>
+        bool ShowWholeMap()
+        {
+            var keyboard = Keyboard.current;
+            return Sim.IsOver || (keyboard != null && keyboard.tabKey.isPressed);
+        }
+
+        void UpdateCamera(Vector2 focus)
+        {
+            var cam = Camera.main;
+            if (cam == null || cameraMap == null) return;
+
+            float targetSize;
+            Vector3 targetPosition;
+            if (ShowWholeMap())
+            {
+                targetSize = overviewSize;
+                targetPosition = overviewPosition;
+            }
+            else
+            {
+                targetSize = FollowHalfHeight;
+                var (x, y) = CameraFraming.Clamp(focus.x, focus.y, FollowHalfHeight * cam.aspect, FollowHalfHeight, cameraMap.Width, cameraMap.Height);
+                targetPosition = new Vector3(x, y, -10f);
+            }
+
+            float k = snapCamera ? 1f : CameraFraming.SmoothFactor(CameraSharpness, Time.unscaledDeltaTime);
+            snapCamera = false;
+            cam.orthographicSize = Mathf.Lerp(cam.orthographicSize, targetSize, k);
+            cam.transform.position = Vector3.Lerp(cam.transform.position, targetPosition, k);
         }
     }
 }
