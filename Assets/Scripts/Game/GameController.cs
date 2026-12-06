@@ -14,9 +14,6 @@ namespace Labyrinthus.Game
         [Tooltip("0 ise her açılışta farklı; başka bir sayı aynı başlangıç noktasını verir (test için).")]
         [SerializeField] int seed = 0;
 
-        [Tooltip("1–7 ve H test tuşları. Son sürümde kapatılacak.")]
-        [SerializeField] bool debugKeysEnabled = true;
-
         static readonly Color BackgroundColor = new Color32(0x14, 0x11, 0x18, 0xFF);
 
         // Takılma (ör. pencere sürüklenirken) sonrası simülasyonun bir anda çok adım atmaması için üst sınır.
@@ -31,12 +28,12 @@ namespace Labyrinthus.Game
         bool roundEndSoundPlayed;
         WizardAI wizardAI;
         readonly KeyboardInput input = new KeyboardInput();
-        readonly DebugKeys debugKeys = new DebugKeys();
 
-        public DebugKeys DebugKeys => debugKeysEnabled ? debugKeys : null;
-
-        /// <summary>Test tuşları açık mı. Start'tan önce kapatılırsa test paneli de eklenmez (WizardAI kapatıyor).</summary>
-        public bool DebugKeysEnabled { get => debugKeysEnabled; set => debugKeysEnabled = value; }
+        /// <summary>
+        /// Test tuşları (1–7, H) ve test paneli son sürümde kaldırıldı; büyücüyü artık yalnızca yapay zekâ yönetiyor.
+        /// WizardAI hâlâ bu özelliğe false yazıyor, uyumluluk için duruyor ve hep false.
+        /// </summary>
+        public bool DebugKeysEnabled { get => false; set { } }
 
         /// <summary>Her Sim.Step'ten hemen sonra (turu bitiren adımda da). WizardAI büyücünün kararlarını buradan veriyor.</summary>
         public event System.Action<Sim> Stepped;
@@ -91,7 +88,6 @@ namespace Labyrinthus.Game
             if (GetComponent<HudView>() == null) gameObject.AddComponent<HudView>();
             if (GetComponent<RoundEndView>() == null) gameObject.AddComponent<RoundEndView>();
             if (GetComponent<PauseMenuView>() == null) gameObject.AddComponent<PauseMenuView>();
-            if (debugKeysEnabled && GetComponent<DebugPanel>() == null) gameObject.AddComponent<DebugPanel>();
             StartRound();
         }
 
@@ -141,7 +137,6 @@ namespace Labyrinthus.Game
                 return;
             }
 
-            if (debugKeysEnabled) debugKeys.Poll(Sim);
 
             float dt = Sim.Config.StepDt;
             accumulator = Mathf.Min(accumulator + Time.deltaTime, MaxAccumulator);

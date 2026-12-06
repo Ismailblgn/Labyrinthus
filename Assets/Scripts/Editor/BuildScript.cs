@@ -52,6 +52,8 @@ namespace Labyrinthus.Editor
             PlayerSettings.defaultWebScreenWidth = 960;
             PlayerSettings.defaultWebScreenHeight = 600;
             PlayerSettings.productName = "Labyrinthus";
+            // Unity'nin sade şablonu: alttaki "Unity / Labyrinthus" çubuğu yok (itch.io'da kesik görünüyordu); tam ekran düğmesini itch.io veriyor.
+            PlayerSettings.WebGL.template = "APPLICATION:Minimal";
         }
     }
 }
