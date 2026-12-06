@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Labyrinthus.Game
 {
     /// <summary>
-    /// Büyücünün dünyadaki etkilerini çizer: çıkışlardaki duvarlar, dikenler, buz alanı, buz küresi, ters tuş
+    /// Büyücünün dünyadaki etkilerini çizer: çıkışlardaki duvarlar, dikenler, buz alanı (halka halka yayılarak), buz küresi, ters tuş
     /// (oyuncunun ayağının altında mor halka + başının üstünde simge) ve büyü yaparken ara sıra beliren büyücü silüeti.
     /// Sim'e hiçbir şey yazmaz: her karede durumunu okur (Sync), silüet için olaylarını dinler (Attach).
     /// Sprite'lar yoksa düz renkli karelere düşer.
@@ -48,6 +48,7 @@ namespace Labyrinthus.Game
         readonly Sprite wallSprite, spikeWarningSprite, spikeRaisedSprite, iceSprite;
         readonly Sprite[] orbFrames, ringFrames;
         readonly System.Random random = new System.Random();
+        readonly IceAnimation iceAnimation = new IceAnimation();
 
         Sim attached;
         float silhouetteAge = -1f;
@@ -90,9 +91,11 @@ namespace Labyrinthus.Game
             attached = sim;
             silhouetteAge = -1f;
             silhouette.gameObject.SetActive(false);
+            iceAnimation.Clear();
             sim.Events += e =>
             {
                 if (sim != attached) return;
+                if (e.Type == SimEventType.IceAdded) iceAnimation.OnIceAdded(e.Tile, e.Value, sim.ElapsedTime);
                 bool spell = e.Type == SimEventType.WallPlaced || e.Type == SimEventType.SpikeWarning
                           || e.Type == SimEventType.OrbSpawned || e.Type == SimEventType.ReverseStarted;
                 if (spell && silhouetteAge < 0f && random.NextDouble() < SilhouetteChance) ShowSilhouette(sim);
@@ -124,6 +127,7 @@ namespace Labyrinthus.Game
         {
             silhouetteAge = -1f;
             silhouette.gameObject.SetActive(false);
+            iceAnimation.Clear();
             Sync(null, Vector2.zero);
         }
 
@@ -145,10 +149,21 @@ namespace Labyrinthus.Game
             }
         }
 
+        /// <summary>Buz merkezden halka halka büyüyerek beliriyor, erirken saydamlaşıyor (IceAnimation).</summary>
         void SyncIce(Sim sim)
         {
-            foreach (var tile in sim.IceTiles.Keys)
-                iceTiles.Next(tile, iceSprite, IceColor, 1f);
+            float now = sim.ElapsedTime;
+            iceAnimation.Prune(sim.IceTiles);
+            foreach (var pair in sim.IceTiles)
+            {
+                float scale = iceAnimation.Scale(pair.Key, now);
+                if (scale <= 0f) continue;
+                var item = iceTiles.Next(pair.Key, iceSprite, IceColor, 1f);
+                item.transform.localScale *= scale;
+                var c = item.color;
+                c.a *= IceAnimation.Alpha(pair.Value);
+                item.color = c;
+            }
         }
 
         void SyncOrb(Sim sim)
