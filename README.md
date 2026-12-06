@@ -54,10 +54,6 @@ Büyücü, C# ile sıfırdan yazdığımız bir **DQN** (Deep Q-Network) ajanı;
 - **Kural yok:** Büyücünün hangi büyüyü ne zaman yapacağına sadece sinir ağı karar veriyor; aksiyon seçiminde hiçbir `if` kuralı yok. Kürenin oyuncuyu takip etmesi, buzda yavaşlama, cooldown'lar ve kapı kuralı ise oyunun (ortamın) kuralları. Ekranda ara sıra beliren büyücü silüeti de rastgele bir görsel efekt, modelle ilgisi yok.
 - **Usta Büyücü'nün ön eğitimi:** Model, kural tabanlı bir oyuncu botuna karşı 3.000 tur oynadı. Büyücünün kazanma oranı ilk 100 turda %4'ten son 100 turda %45'e çıktı. Kaydedilen model, görmediği turlarda bota karşı %61 kazanıyor ve "ters tuş atıp oyuncuyu dikene düşürme" kombosunu kendi kendine öğrendi.
 
-![Öğrenme grafiği](Training/learning_curve.svg)
-
-*Ön eğitimde tur başına ödül (üstte) ve büyücünün kazanma oranı (altta).*
-
 Kod: `Assets/Scripts/Core` (DQN, girdiler, ödüller, ön eğitim; Unity'den bağımsız saf C#). Her özelliğin testleri her PR'da GitHub Actions'ta çalışıyor.
 
 ## Ekip
