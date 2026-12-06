@@ -56,6 +56,11 @@ Büyücü, C# ile sıfırdan yazdığımız bir **DQN** (Deep Q-Network) ajanı;
 
 Kod: `Assets/Scripts/Core` (DQN, girdiler, ödüller, ön eğitim; Unity'den bağımsız saf C#). Her özelliğin testleri her PR'da GitHub Actions'ta çalışıyor.
 
+## Kaynaklar
+
+- **Görseller (pixel art, başlık ekranı):** Gemini ve Claude ile üretildi.
+- **Ses efektleri ve müzik:** Claude ile üretildi.
+
 ## Ekip
 
 - **İsmail** ([@Ismailblgn](https://github.com/Ismailblgn)): oyun dünyası, haritalar, arayüz, menüler, ses, müzik, pixel art
