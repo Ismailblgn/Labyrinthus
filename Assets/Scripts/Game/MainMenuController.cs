@@ -52,9 +52,20 @@ namespace Labyrinthus.Game
             string json = ModelStorage.LoadFreshOrNull();
             hasApprenticeMemory = json != null;
             var saved = ModelJson.FromJsonOrNull(json);
-            apprenticeStatus = saved == null
-                ? "Hafızası boş: ilk turdan öğrenmeye başlayacak."
-                : "Hafızası: " + saved.episodes + " tur oynadı.";
+            if (saved == null)
+                apprenticeStatus = "Hafızası boş: ilk turdan öğrenmeye başlayacak.";
+            else if (!SameShape(saved.layerSizes, DqnAgent.DefaultLayerSizes))
+                apprenticeStatus = "Eski bir kayıt var, bu sürümle uyumsuz: sıfırdan başlayacak.";
+            else
+                apprenticeStatus = "Hafızası: " + saved.episodes + " tur oynadı.";
+        }
+
+        /// <summary>Kayıttaki ağ bu sürümün ağıyla aynı boyutta mı (değilse WizardAI kaydı yüklemiyor).</summary>
+        static bool SameShape(int[] a, int[] b)
+        {
+            if (a == null || b == null || a.Length != b.Length) return false;
+            for (int i = 0; i < a.Length; i++) if (a[i] != b[i]) return false;
+            return true;
         }
 
         void DeleteApprenticeMemory()
