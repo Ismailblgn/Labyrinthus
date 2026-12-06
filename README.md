@@ -6,13 +6,13 @@
 
 ## Hikâye
 
-**Roma, MS 2. yüzyıl.** Sen arenanın yenilmez gladyatörüsün. Girdiğin her dövüşü kazanıyorsun ve kalabalık artık imparatorun değil, senin adını haykırıyor.
+**Roma, MS 2. yüzyıl.** Sen bir gladyatörüsün. Herkes sen arenaya çıktığında ayağa kalkıyor ve gücünün yettiği kadar ismini haykırıyor. Girdiğin her dövüşü kazanıyorsun ve kalabalık artık imparatorun değil, senin adını haykırıyor.
 
-İmparator bunu bir tehdit olarak görüyor. Seni herkesin önünde öldüremez, çünkü halk ayaklanır. Bu yüzden bir "lütuf" ilan ediyor: *"Bu adam o kadar iyiyse, tanrılar ona özgürlüğünü versin. Onu arenanın altındaki labirente atıyorum. Çıkışlardan birini bulursa özgürdür."*
+İmparator bunu bir tehdit olarak görüyor ve içten içe senin açığını arıyor. Seni herkesin önünde öldüremeyeceğini çok iyi biliyor. Bu yüzden arenadaki son galibiyetinin ardından oradaki herkese şu şekilde haykırıyor: : *"Bu adam o kadar iyiyse, tanrılar ona özgürlüğünü versin. Onu arenanın altındaki labirente atıyorum. Çıkışlardan birini bulursa özgürdür."*
 
-Ama arenanın altındaki tünellere atılan hiçbir mahkûm geri dönmedi. Labirenti imparatorun saray büyücüsü yönetiyor. Kimse onu görmüyor, ama her adımını izliyor: yolunu taşla kesiyor, ayağının altından diken çıkarıyor, peşine buzdan küreler salıyor, yönlerini ters çeviriyor.
+Halk arasında arenanın altındaki tünellere atılan hiçbir mahkûmun geri dönmediği dilden dile yayılıyor. Labirenti imparatorun saray büyücüsü yönetiyor. Kimse onu görmüyor ama her adımını izliyor: yolunu taşla kesiyor, ayağının altından diken çıkarıyor, peşine buzdan küreler salıyor, yönlerini ters çeviriyor.
 
-Elinde sadece gladius'un var. Kum saati akmaya başladı. **Ve büyücü seni izledikçe öğreniyor.**
+Elinde sadece gladius'un var. Kum saati ise birer birer akmaya başladı bile. **Ve büyücü yaptığın her hareketi öğreniyor, hatta daha yapmadıklarını bile.**
 
 ## Oynanış
 
