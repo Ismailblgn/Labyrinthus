@@ -17,8 +17,6 @@ namespace Labyrinthus.Game
     {
         [SerializeField] WizardMode mode = WizardMode.Apprentice;
         [SerializeField] Difficulty difficulty = Difficulty.Normal;
-        [Tooltip("Sağ altta yapay zekâ paneli (tur, epsilon, son aksiyon).")]
-        [SerializeField] bool showDebugPanel = true;
 
         GameController game;
 
@@ -27,7 +25,7 @@ namespace Labyrinthus.Game
 
         public WizardSession Session { get; private set; }
 
-        /// <summary>Son kaydetme denemesinin hatası (debug paneli için), yoksa null.</summary>
+        /// <summary>Son kaydetme denemesinin hatası, yoksa null (konsola da yazılıyor).</summary>
         public string SaveError { get; private set; }
 
         void Awake()
@@ -49,7 +47,6 @@ namespace Labyrinthus.Game
                 Debug.LogWarning("Labyrinthus: kayıtlı model yüklenemedi, sıfırdan başlanıyor. " + Session.LoadError);
 
             game.Stepped += OnStepped;
-            if (showDebugPanel && GetComponent<WizardDebugPanel>() == null) gameObject.AddComponent<WizardDebugPanel>();
         }
 
         void OnDestroy()
