@@ -1,6 +1,6 @@
 # Labyrinthus
 
-**▶ [Oyna (itch.io)](ITCH_LINKI) · 🎬 [Oynanış videosu](VIDEO_LINKI)**
+**▶ [Oyna (itch.io)](https://ismailbilgin.itch.io/labyrinthus) · 🎬 [Oynanış videosu](https://www.youtube.com/watch?v=v3q0Jb_0wwg)**
 
 ![Labirentin tamamı: 4 altın kapı, üst kapı büyücünün mor taşıyla kapatılmış](Docs/screenshot_map.png)
 
@@ -8,7 +8,7 @@
 
 **Roma, MS 2. yüzyıl.** Sen bir gladyatörüsün. Herkes sen arenaya çıktığında ayağa kalkıyor ve gücünün yettiği kadar ismini haykırıyor. Girdiğin her dövüşü kazanıyorsun ve kalabalık artık imparatorun değil, senin adını haykırıyor.
 
-İmparator bunu bir tehdit olarak görüyor ve içten içe senin açığını arıyor. Seni herkesin önünde öldüremeyeceğini çok iyi biliyor. Bu yüzden arenadaki son galibiyetinin ardından oradaki herkese şu şekilde haykırıyor: : *"Bu adam o kadar iyiyse, tanrılar ona özgürlüğünü versin. Onu arenanın altındaki labirente atıyorum. Çıkışlardan birini bulursa özgürdür."*
+İmparator bunu bir tehdit olarak görüyor ve içten içe senin açığını arıyor. Seni herkesin önünde öldüremeyeceğini çok iyi biliyor. Bu yüzden arenadaki son galibiyetinin ardından oradaki herkese şu şekilde haykırıyor: *"Bu adam o kadar iyiyse, tanrılar ona özgürlüğünü versin. Onu arenanın altındaki labirente atıyorum. Çıkışlardan birini bulursa özgürdür."*
 
 Halk arasında arenanın altındaki tünellere atılan hiçbir mahkûmun geri dönmediği dilden dile yayılıyor. Labirenti imparatorun saray büyücüsü yönetiyor. Kimse onu görmüyor ama her adımını izliyor: yolunu taşla kesiyor, ayağının altından diken çıkarıyor, peşine buzdan küreler salıyor, yönlerini ters çeviriyor.
 
