@@ -1,6 +1,6 @@
 # Labyrinthus
 
-**▶ [Oyna (itch.io)](https://ismailbilgin.itch.io/labyrinthus) · 🎬 [Oynanış videosu](https://www.youtube.com/watch?v=v3q0Jb_0wwg)**
+**[Oyna (itch.io)](https://ismailbilgin.itch.io/labyrinthus) ·  [Oynanış videosu](https://www.youtube.com/watch?v=v3q0Jb_0wwg)**
 
 ![Labirentin tamamı: 4 altın kapı, üst kapı büyücünün mor taşıyla kapatılmış](Docs/screenshot_map.png)
 
